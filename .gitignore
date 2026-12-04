@@ -1,0 +1,12 @@
+*.log
+*.err
+.DS_Store
+Thumbs.db
+.ux-evidence/
+
+# never commit local secrets at the repository root
+.env
+.env.local
+.env.*.local
+*.pem
+
