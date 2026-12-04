@@ -1,0 +1,21 @@
+import { getHandoffView } from "@/lib/domain/handoffs";
+import { toPublicOrder } from "@/lib/domain/order-view";
+import { AppError } from "@/lib/http/errors";
+import { jsonHandler } from "@/lib/http/handler";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  return jsonHandler(async () => {
+    const view = await getHandoffView(id);
+    if (!view) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+    return {
+      ...view,
+      order: view.order ? toPublicOrder(view.order) : view.order,
+    };
+  });
+}

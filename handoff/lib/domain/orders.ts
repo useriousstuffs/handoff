@@ -1,0 +1,359 @@
+import {
+  createOrderRecord,
+  getHandoff,
+  getOrder,
+  listEventsForOrder,
+  saveOrder,
+  setHandoffStatus,
+} from "@/lib/db/repo";
+import type { Event, Order } from "@/lib/db/types";
+import { getEnv } from "@/lib/env";
+import {
+  formatUnits,
+  parseUnits,
+  randomPreimage,
+  sha256Hex,
+  toHexQuantity,
+} from "@/lib/fiber/amounts";
+import {
+  getAssetConfig,
+  getEscrowClient,
+  getInvoiceCurrency,
+  getPayerClient,
+} from "@/lib/fiber";
+import type {
+  CkbScript,
+  NewInvoiceParams,
+  PaymentStatus,
+  SendPaymentParams,
+} from "@/lib/fiber/types";
+import { AppError, isPaymentSessionMissing } from "@/lib/http/errors";
+import { newId } from "@/lib/utils/ids";
+import { logger } from "@/lib/utils/logger";
+import { isPast, isoAfterSeconds } from "@/lib/utils/time";
+import { transition } from "./state-machine";
+
+const PAYMENT_WINDOW_SECONDS = 900;
+const HOLD_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+// Settlement is confirmed asynchronously, so give the node a moment to report
+// `Paid` instead of persisting a stale `Received` on the receipt.
+async function waitForInvoiceSettled(paymentHash: string, attempts = 10) {
+  let invoice = await getEscrowClient().getInvoice(paymentHash);
+  for (let i = 0; i < attempts && invoice.status !== "Paid"; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    invoice = await getEscrowClient().getInvoice(paymentHash);
+  }
+  return invoice;
+}
+
+function scriptFields(script: CkbScript | null): { udt_type_script?: CkbScript } {
+  return script ? { udt_type_script: script } : {};
+}
+
+export async function createOrder(handoffId: string, buyerLabel: string): Promise<Order> {
+  const handoff = await getHandoff(handoffId);
+  if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+  if (handoff.status !== "OPEN") {
+    throw new AppError("CONFLICT", "This handoff is already reserved", 409);
+  }
+
+  const env = getEnv();
+  const asset = getAssetConfig();
+  const currency = await getInvoiceCurrency();
+  const amount = parseUnits(handoff.price, asset.decimals);
+  if (amount <= 0n) throw new AppError("VALIDATION_ERROR", "Price must be greater than zero", 400);
+
+  const fee = (amount * BigInt(env.feeBps)) / 10_000n;
+  const preimage = randomPreimage();
+  const paymentHash = sha256Hex(preimage);
+
+  const invoiceParams: NewInvoiceParams = {
+    amount: toHexQuantity(amount),
+    currency,
+    description: `Handoff: ${handoff.title}`,
+    payment_hash: paymentHash,
+    hash_algorithm: "sha256",
+    // `expiry` is in seconds and `final_expiry_delta` in milliseconds.
+    // FNN 0.10.1 accepts final_expiry_delta in [9,600,000 ms, 14 days]; 24h is in range.
+    expiry: toHexQuantity(BigInt(PAYMENT_WINDOW_SECONDS)),
+    final_expiry_delta: toHexQuantity(BigInt(HOLD_WINDOW_MS)),
+    allow_trampoline_routing: true,
+    ...scriptFields(asset.udtTypeScript),
+  };
+
+  const invoice = await getEscrowClient().newInvoice(invoiceParams);
+
+  const order: Order = {
+    id: newId("ord"),
+    handoffId: handoff.id,
+    buyerLabel: buyerLabel.trim() || "Demo buyer",
+    status: "AWAITING_PAYMENT",
+    amount: formatUnits(amount, asset.decimals, asset.decimals),
+    fee: formatUnits(fee, asset.decimals, asset.decimals),
+    feeBps: env.feeBps,
+    asset: asset.symbol,
+    invoiceAddress: invoice.invoice_address,
+    paymentHash,
+    preimage,
+    createdAt: new Date().toISOString(),
+    expiresAt: isoAfterSeconds(PAYMENT_WINDOW_SECONDS),
+  };
+
+  try {
+    return await createOrderRecord(order);
+  } catch (error) {
+    await getEscrowClient()
+      .cancelInvoice(paymentHash)
+      .catch(() => undefined);
+    throw error;
+  }
+}
+
+/**
+ * Payment status lives on the node that owns the payment session. The merchant
+ * node has no sender session for an incoming hold (`Payment session not found`),
+ * so when the demo payer is enabled we read the sender side for display.
+ */
+async function readPaymentStatus(
+  paymentHash: string,
+  options: { includePayer: boolean },
+): Promise<PaymentStatus | null> {
+  try {
+    return (await getEscrowClient().getPayment(paymentHash)).status;
+  } catch (error) {
+    if (!isPaymentSessionMissing(error)) throw error;
+  }
+
+  if (!options.includePayer) return null;
+
+  try {
+    return (await getPayerClient().getPayment(paymentHash)).status;
+  } catch (error) {
+    if (isPaymentSessionMissing(error)) return null;
+    throw error;
+  }
+}
+
+export async function refreshOrder(orderId: string): Promise<Order> {
+  const order = await getOrder(orderId);
+  if (!order) throw new AppError("NOT_FOUND", "Order not found", 404);
+  if (order.status !== "AWAITING_PAYMENT" && order.status !== "HELD") return order;
+
+  const escrow = getEscrowClient();
+  const invoice = await escrow.getInvoice(order.paymentHash);
+  const paymentStatus =
+    (await readPaymentStatus(order.paymentHash, { includePayer: getEnv().demoPayer })) ??
+    "Created";
+
+  const next = transition(order, {
+    type: "PAYMENT_DETECTED",
+    paymentStatus,
+    invoiceStatus: invoice.status,
+  });
+
+  const changed =
+    next.status !== order.status ||
+    next.paymentStatus !== order.paymentStatus ||
+    next.invoiceStatus !== order.invoiceStatus ||
+    next.heldAt !== order.heldAt;
+
+  if (changed) {
+    const saved = await saveOrder(next, {
+      handoffId: next.handoffId,
+      orderId: next.id,
+      type: "order.payment_detected",
+      message: `Payment ${next.paymentStatus ?? "unknown"}; invoice ${next.invoiceStatus ?? "unknown"}`,
+    });
+    if (next.status === "EXPIRED") await setHandoffStatus(next.handoffId, "OPEN");
+    return saved;
+  }
+
+  if (next.status === "AWAITING_PAYMENT" && isPast(order.expiresAt)) {
+    return expireOrder(order.id, "The payment window closed before the funds were locked.");
+  }
+
+  return order;
+}
+
+export async function releaseOrder(orderId: string): Promise<Order> {
+  const order = await getOrder(orderId);
+  if (!order) throw new AppError("NOT_FOUND", "Order not found", 404);
+  if (order.status === "RELEASED") return order;
+  if (order.status !== "HELD") {
+    throw new AppError("CONFLICT", "Only a held order can be released", 409);
+  }
+
+  await getEscrowClient().settleInvoice(order.paymentHash, order.preimage);
+  const settled = await waitForInvoiceSettled(order.paymentHash);
+  const released: Order = {
+    ...transition(order, { type: "RELEASE" }),
+    invoiceStatus: settled.status,
+    paymentStatus: "Success",
+  };
+  const saved = await saveOrder(released, {
+    handoffId: released.handoffId,
+    orderId: released.id,
+    type: "order.released",
+    message: `Released ${released.amount} ${released.asset} to the seller`,
+  });
+  await setHandoffStatus(released.handoffId, "SOLD");
+  return paySeller(saved);
+}
+
+/**
+ * `send_payment` fee/timeout are explicit: FNN defaults to `max_fee_rate` 5 per
+ * thousand (0.5%) and no timeout, which is opaque for a demo. `max_fee_amount`
+ * is in shannons (or UDT base units) and `timeout` in seconds.
+ */
+function buildPaymentParams(invoice: string, order: Order): SendPaymentParams {
+  const env = getEnv();
+  const asset = getAssetConfig();
+  const amount = parseUnits(order.amount, asset.decimals);
+  const maxFee = (amount * BigInt(env.payerMaxFeeBps)) / 10_000n;
+
+  const params: SendPaymentParams = {
+    invoice,
+    max_fee_amount: toHexQuantity(maxFee > 0n ? maxFee : 1n),
+    timeout: toHexQuantity(BigInt(env.paymentTimeoutSeconds)),
+  };
+  if (asset.udtTypeScript) params.udt_type_script = asset.udtTypeScript;
+  return params;
+}
+
+async function paySeller(order: Order): Promise<Order> {
+  // No API sets `payoutInvoice` yet; seller payouts are roadmap, not shipped.
+  if (!order.payoutInvoice) return order;
+
+  try {
+    const payment = await getEscrowClient().sendPayment(
+      buildPaymentParams(order.payoutInvoice, order),
+    );
+    return await saveOrder(
+      { ...order, payoutPaymentHash: payment.payment_hash },
+      {
+        handoffId: order.handoffId,
+        orderId: order.id,
+        type: "order.payout_sent",
+        message: "Seller payout sent",
+      },
+    );
+  } catch (error) {
+    logger.error("order.payout_failed", {
+      orderId: order.id,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return saveOrder(
+      {
+        ...order,
+        lastError: "Payout pending: the seller invoice could not be paid yet.",
+      },
+      {
+        handoffId: order.handoffId,
+        orderId: order.id,
+        type: "order.payout_pending",
+        message: "Seller payout pending",
+      },
+    );
+  }
+}
+
+export async function cancelOrder(orderId: string): Promise<Order> {
+  const order = await getOrder(orderId);
+  if (!order) throw new AppError("NOT_FOUND", "Order not found", 404);
+  if (order.status === "CANCELLED") return order;
+  if (order.status !== "AWAITING_PAYMENT" && order.status !== "HELD") {
+    throw new AppError("CONFLICT", "This order can no longer be cancelled", 409);
+  }
+
+  const cancelledInvoice = await getEscrowClient().cancelInvoice(order.paymentHash);
+  // Keep the receipt truthful: cancelling a held invoice fails the payer session.
+  const paymentStatus = await readPaymentStatus(order.paymentHash, {
+    includePayer: getEnv().demoPayer,
+  }).catch(() => null);
+  const cancelled: Order = {
+    ...transition(order, { type: "CANCEL" }),
+    invoiceStatus: cancelledInvoice.status,
+    ...(paymentStatus ? { paymentStatus } : {}),
+  };
+  const saved = await saveOrder(cancelled, {
+    handoffId: cancelled.handoffId,
+    orderId: cancelled.id,
+    type: "order.cancelled",
+    message: "Funds released back to the buyer",
+  });
+  await setHandoffStatus(cancelled.handoffId, "OPEN");
+  return saved;
+}
+
+export async function expireOrder(
+  orderId: string,
+  reason = "The payment window closed.",
+): Promise<Order> {
+  const order = await getOrder(orderId);
+  if (!order) throw new AppError("NOT_FOUND", "Order not found", 404);
+  if (order.status === "EXPIRED") return order;
+  if (order.status !== "AWAITING_PAYMENT") {
+    throw new AppError("CONFLICT", "Only an unpaid order can expire", 409);
+  }
+
+  // The node is the source of truth. Never mark an order EXPIRED while its
+  // invoice is still payable, or a buyer could lock funds with no live order.
+  const escrow = getEscrowClient();
+  const before = await escrow.getInvoice(order.paymentHash);
+
+  if (before.status === "Received" || before.status === "Paid") {
+    // Raced with a payment: the funds are locked, so this order is HELD.
+    return refreshOrder(order.id);
+  }
+
+  const after =
+    before.status === "Open" || before.status === "Expired"
+      ? await escrow.cancelInvoice(order.paymentHash).catch(() => before)
+      : before;
+
+  if (after.status !== "Expired" && after.status !== "Cancelled") {
+    throw new AppError(
+      "CONFLICT",
+      "This payment request is still payable; refresh instead of expiring it.",
+      409,
+    );
+  }
+
+  const expired: Order = {
+    ...transition(order, { type: "EXPIRE", reason }),
+    invoiceStatus: after.status,
+  };
+  const saved = await saveOrder(expired, {
+    handoffId: expired.handoffId,
+    orderId: expired.id,
+    type: "order.expired",
+    message: reason,
+  });
+  await setHandoffStatus(expired.handoffId, "OPEN");
+  return saved;
+}
+
+export async function payWithDemoWallet(orderId: string): Promise<Order> {
+  const order = await getOrder(orderId);
+  if (!order) throw new AppError("NOT_FOUND", "Order not found", 404);
+  const env = getEnv();
+  if (!env.demoPayer) {
+    throw new AppError("CONFLICT", "The demo payer is disabled for this deployment", 403);
+  }
+  if (order.status !== "AWAITING_PAYMENT") {
+    throw new AppError("CONFLICT", "This order is not awaiting payment", 409);
+  }
+
+  await getPayerClient().sendPayment(buildPaymentParams(order.invoiceAddress, order));
+  return refreshOrder(order.id);
+}
+
+export async function getOrderView(
+  orderId: string,
+): Promise<{ order: Order; events: Event[] }> {
+  const order = await getOrder(orderId);
+  if (!order) throw new AppError("NOT_FOUND", "Order not found", 404);
+  return { order, events: await listEventsForOrder(orderId) };
+}
+

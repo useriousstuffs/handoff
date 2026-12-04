@@ -1,0 +1,181 @@
+import { getEnv } from "@/lib/env";
+import { AppError } from "@/lib/http/errors";
+import { newId } from "@/lib/utils/ids";
+import { nowIso } from "@/lib/utils/time";
+import { JsonStore, resolveDbPath } from "./store";
+import type { Db, Event, Handoff, HandoffStatus, Order, Seller } from "./types";
+
+let store: JsonStore | null = null;
+
+export function getStore(): JsonStore {
+  if (!store) store = new JsonStore(resolveDbPath(getEnv().dataDir));
+  return store;
+}
+
+function pushEvent(
+  db: Db,
+  event: Omit<Event, "id" | "createdAt">,
+): Event {
+  const record: Event = {
+    id: newId("evt"),
+    createdAt: nowIso(),
+    ...event,
+  };
+  db.events.push(record);
+  return record;
+}
+
+export async function listHandoffs(): Promise<Handoff[]> {
+  const db = await getStore().read();
+  return [...db.handoffs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getHandoff(id: string): Promise<Handoff | null> {
+  const db = await getStore().read();
+  return db.handoffs.find((handoff) => handoff.id === id) ?? null;
+}
+
+export async function getOrder(id: string): Promise<Order | null> {
+  const db = await getStore().read();
+  return db.orders.find((order) => order.id === id) ?? null;
+}
+
+export async function listOrdersForHandoff(handoffId: string): Promise<Order[]> {
+  const db = await getStore().read();
+  return db.orders
+    .filter((order) => order.handoffId === handoffId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getActiveOrderForHandoff(handoffId: string): Promise<Order | null> {
+  const orders = await listOrdersForHandoff(handoffId);
+  return (
+    orders.find((order) => order.status === "AWAITING_PAYMENT" || order.status === "HELD") ??
+    orders[0] ??
+    null
+  );
+}
+
+export type CreateHandoffRecord = {
+  sellerName?: string;
+  title: string;
+  description: string;
+  price: string;
+  asset: Handoff["asset"];
+  meetupStart: string;
+  meetupEnd: string;
+  location: string;
+};
+
+export async function createHandoff(input: CreateHandoffRecord): Promise<Handoff> {
+  return getStore().mutate((db) => {
+    const sellerName = input.sellerName?.trim() || "Demo seller";
+    let seller: Seller | undefined = db.sellers.find((candidate) => candidate.name === sellerName);
+    if (!seller) {
+      seller = {
+        id: newId("sel"),
+        name: sellerName,
+        createdAt: nowIso(),
+      };
+      db.sellers.push(seller);
+    }
+
+    const handoff: Handoff = {
+      id: newId("ho"),
+      sellerId: seller.id,
+      title: input.title,
+      description: input.description,
+      price: input.price,
+      asset: input.asset,
+      meetupStart: input.meetupStart,
+      meetupEnd: input.meetupEnd,
+      location: input.location,
+      status: "OPEN",
+      createdAt: nowIso(),
+    };
+
+    db.handoffs.push(handoff);
+    pushEvent(db, {
+      handoffId: handoff.id,
+      type: "handoff.created",
+      message: `Handoff created for ${handoff.price} ${handoff.asset}`,
+    });
+    return handoff;
+  });
+}
+
+export async function reserveHandoff(handoffId: string): Promise<Handoff> {
+  return getStore().mutate((db) => {
+    const handoff = db.handoffs.find((candidate) => candidate.id === handoffId);
+    if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+    if (handoff.status !== "OPEN") {
+      throw new AppError("CONFLICT", "This handoff is no longer available", 409);
+    }
+    handoff.status = "RESERVED";
+    return handoff;
+  });
+}
+
+export async function setHandoffStatus(
+  handoffId: string,
+  status: HandoffStatus,
+): Promise<void> {
+  await getStore().mutate((db) => {
+    const handoff = db.handoffs.find((candidate) => candidate.id === handoffId);
+    if (handoff) handoff.status = status;
+  });
+}
+
+export async function createOrderRecord(order: Order): Promise<Order> {
+  return getStore().mutate((db) => {
+    const handoff = db.handoffs.find((candidate) => candidate.id === order.handoffId);
+    if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+
+    const active = db.orders.find(
+      (candidate) =>
+        candidate.handoffId === order.handoffId &&
+        (candidate.status === "AWAITING_PAYMENT" || candidate.status === "HELD"),
+    );
+    if (active) {
+      throw new AppError("CONFLICT", "Another buyer is already in this handoff", 409);
+    }
+
+    handoff.status = "RESERVED";
+    db.orders.push(order);
+    pushEvent(db, {
+      handoffId: order.handoffId,
+      orderId: order.id,
+      type: "order.created",
+      message: `Escrow requested for ${order.amount} ${order.asset}`,
+    });
+    return order;
+  });
+}
+
+export async function saveOrder(order: Order, event: Omit<Event, "id" | "createdAt">): Promise<Order> {
+  return getStore().mutate((db) => {
+    const index = db.orders.findIndex((candidate) => candidate.id === order.id);
+    if (index === -1) throw new AppError("NOT_FOUND", "Order not found", 404);
+    db.orders[index] = order;
+    pushEvent(db, event);
+    return order;
+  });
+}
+
+export async function listEventsForOrder(orderId: string): Promise<Event[]> {
+  const db = await getStore().read();
+  return db.events
+    .filter((event) => event.orderId === orderId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export type HandoffView = {
+  handoff: Handoff;
+  order: Order | null;
+};
+
+export async function getHandoffView(handoffId: string): Promise<HandoffView | null> {
+  const handoff = await getHandoff(handoffId);
+  if (!handoff) return null;
+  return { handoff, order: await getActiveOrderForHandoff(handoffId) };
+}

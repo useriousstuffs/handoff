@@ -1,0 +1,34 @@
+import { createHandoff as createHandoffRecord, getHandoffView, listHandoffs } from "@/lib/db/repo";
+import type { Handoff } from "@/lib/db/types";
+import { getEnv } from "@/lib/env";
+import { parseUnits } from "@/lib/fiber/amounts";
+
+export type CreateHandoffInput = {
+  title: string;
+  description: string;
+  price: string;
+  meetupStart: string;
+  meetupEnd: string;
+  location: string;
+  sellerName?: string | undefined;
+};
+
+export async function createHandoff(input: CreateHandoffInput): Promise<Handoff> {
+  const amount = parseUnits(input.price);
+  if (amount <= 0n) {
+    throw new Error("Price must be greater than zero");
+  }
+
+  return createHandoffRecord({
+    ...(input.sellerName ? { sellerName: input.sellerName } : {}),
+    title: input.title,
+    description: input.description,
+    price: input.price,
+    asset: getEnv().demoAsset,
+    meetupStart: input.meetupStart,
+    meetupEnd: input.meetupEnd,
+    location: input.location,
+  });
+}
+
+export { getHandoffView, listHandoffs };
