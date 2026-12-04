@@ -1,0 +1,119 @@
+# Architecture
+
+Handoff is a Next.js application that turns Fiber **hold invoices** into a consumer escrow flow.
+This document describes the components, the data flow, and the boundary between what the app owns
+and what the Fiber protocol owns.
+
+## Components
+
+```mermaid
+flowchart TB
+    subgraph Browser
+        UI["Next.js UI · design/<br/>/ · /sell · /h/[id] · /matrix"]
+    end
+
+    subgraph Server["Next.js server"]
+        ROUTES["app/api/*<br/>thin HTTP layer"]
+        DOMAIN["lib/domain<br/>orders · handoffs · state-machine · status"]
+        FIBER["lib/fiber<br/>rpc · chain · amounts · types"]
+        DB["lib/db<br/>store · repo · types"]
+        ERR["lib/http<br/>errors · validation · handler"]
+        DATA[("data/db.json")]
+    end
+
+    subgraph Fiber["Fiber Network Node v0.10.1"]
+        ESC["Escrow node :8227"]
+        PAY["Payer node :8237"]
+    end
+
+    CHAIN["CKB testnet"]
+
+    UI --> ROUTES
+    ROUTES --> DOMAIN
+    ROUTES --> ERR
+    DOMAIN --> FIBER
+    DOMAIN --> DB
+    DB --> DATA
+    FIBER --> ESC
+    FIBER --> PAY
+    ESC <-->|"public channel 300 CKB"| PAY
+    ESC --> CHAIN
+    PAY --> CHAIN
+```
+
+| Component | Responsibility | Location |
+|---|---|---|
+| UI | Renders listings, checkout, proof drawer, state matrix. Talks only to `/api/*` | `handoff/design`, `handoff/app` |
+| Route handlers | Parse/validate requests, translate domain errors to HTTP codes | `handoff/app/api` |
+| Domain | Order lifecycle, HELD/expiry/release/cancel rules, fee math, status projection | `handoff/lib/domain` |
+| Fiber adapter | Typed JSON-RPC client, chain→currency mapping, amount helpers | `handoff/lib/fiber` |
+| Repository | Read/write the JSON document atomically (temp file + rename) | `handoff/lib/db` |
+| HTTP layer | Zod schemas, `AppError` mapping, one JSON envelope | `handoff/lib/http` |
+
+## Data flow
+
+1. **Create listing** — `POST /api/handoffs` validates with Zod, stores a handoff, returns the id.
+2. **Create order** — `POST /api/handoffs/:id/orders`:
+   - reads the configured asset (CKB or RUSD), parses the price to integer base units;
+   - generates a 32-byte **preimage** and `sha256(preimage)` as the payment hash;
+   - calls Fiber `new_invoice` with `payment_hash` (this is what makes it a *hold* invoice),
+     `expiry = 900 s`, `final_expiry_delta = 86_400_000 ms`;
+   - stores the order with the preimage **server-side only**.
+3. **Pay** — `POST /api/orders/:id/pay` makes the payer node call `send_payment` with an explicit
+   `max_fee_amount` (1% of the amount) and `timeout`.
+4. **Observe** — `POST /api/orders/:id/sync` reads `get_invoice` on the merchant node and
+   `get_payment` on the payer node (the merchant has no sender session). `invoice = Received`
+   moves the order to `HELD`.
+5. **Release** — `POST /api/orders/:id/release` calls `settle_invoice` with the stored preimage,
+   polls until the invoice reports `Paid`, then persists `RELEASED`.
+6. **Cancel** — `POST /api/orders/:id/cancel` calls `cancel_invoice`; the held TLC is rejected and
+   the payer's payment becomes `Failed`.
+7. **Expiry** — when the payment window passes, the server cancels the invoice and re-reads it.
+   If the invoice is still payable the order is **not** marked `EXPIRED`; if it raced into
+   `Received` the order becomes `HELD`.
+
+## State machine
+
+```text
+AWAITING_PAYMENT ── invoice Received ──► HELD ── settle ──► RELEASED
+       │                                  └──── cancel ───► CANCELLED
+       └── invoice Expired/Cancelled ────────────────────► EXPIRED
+```
+
+Invariants enforced in code and tests:
+
+- one active order per handoff (a new order requires the listing to be `OPEN`);
+- `HELD` requires the invoice to be `Received`/`Paid`, never only the sender's status;
+- release is idempotent and only valid from `HELD`;
+- the preimage never appears in an API response, a log, or the client bundle;
+- money is always integer base units; formatting happens at the UI edge.
+
+## Blockchain interaction
+
+Fiber owns the on-chain logic. The app calls JSON-RPC methods and reads their status; it never
+builds or signs a CKB transaction. Channel funding, commitment and settlement scripts are part of
+the Fiber protocol (`fiber-scripts`), not this repository. See
+[smart-contracts.md](smart-contracts.md) for the exact network, hashes and what is deliberately
+absent.
+
+### Currency and units
+
+- The invoice currency is derived from `node_info.chain_hash`
+  (`lib/fiber/chain.ts`): mainnet → `Fibb`, testnet → `Fibt`, unknown → `Fibd`.
+- `amount` is a u128 hex string in base units (8 decimals for CKB and RUSD), `expiry` is seconds,
+  `final_expiry_delta` is milliseconds (FNN 0.10.1 accepts 9,600,000 ms – 14 days).
+- Verified against `fiber-json-types` v0.10.1; details in [04-FIBER.md](04-FIBER.md).
+
+## Dependencies and boundaries
+
+- **No custom contracts, no wallet SDK, no external database, no third-party services.**
+- The only runtime dependency is a reachable FNN RPC endpoint (two for the demo payer).
+- Mock mode replaces FNN with `scripts/mock-fiber.ts`, which mirrors FNN semantics — including the
+  receiver-side `Payment session not found` — so the app's fallback logic is exercised locally.
+
+## Known constraints
+
+- The JSON store is single-process and not durable across redeploys.
+- The demo payer is a node-side wallet, not a user wallet; a public deployment should set
+  `DEMO_PAYER=false`.
+- Routing currently relies on a direct channel; public relays need a publicly reachable node.

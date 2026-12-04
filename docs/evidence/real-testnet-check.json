@@ -1,0 +1,28 @@
+{
+  "network": "testnet",
+  "chainHash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "fnnVersion": "0.10.1",
+  "channel": {
+    "id": "0xa109cae2e53d5afdcf751e173831f94b62ce71d832b5e5bcdda3e3b7c6ade735",
+    "fundingCkb": 500,
+    "state": "ChannelReady"
+  },
+  "settle": {
+    "paymentHash": "0xa771ae4fbb84b63acacd5787b95f7e8ae6f10d18b471546645449484dc4163e7",
+    "amountCkb": 5,
+    "invoice": "Paid",
+    "payment": "Success"
+  },
+  "cancel": {
+    "paymentHash": "0x5e6fd89d5751250d0654eb88b0a0d2fc683c6f4812cbf7596cf87b9a90d08112",
+    "amountCkb": 2,
+    "invoice": "Cancelled",
+    "payment": "Failed"
+  },
+  "balances": {
+    "payerLocalCkb": 395,
+    "payerRemoteCkb": 5,
+    "escrowLocalCkb": 5,
+    "escrowRemoteCkb": 395
+  }
+}

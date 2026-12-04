@@ -1,0 +1,542 @@
+# Handoff
+
+**Escrow for in-person resale. Inspect first. Pay safe.**
+
+Handoff lets two strangers trade a physical item without prepaying and without trusting each
+other. The buyer locks funds in a Fiber **hold invoice**; the seller hands the item over at a
+public meetup; the buyer releases the funds — or cancels and gets them back. The money sits in a
+Fiber channel, is released by the buyer rather than a card chargeback, and the seller fee is 1%.
+
+- **Status:** testnet prototype. Settlement and refund are verified end-to-end on **CKB testnet**
+  through the product's own HTTP API. The RUSD stablecoin rail is implemented but deferred while
+  the Stable++ faucet is broken (see [the RUSD note](docs/evidence/2026-12-04-rusd-blocked.md)).
+  There is no hosted deployment yet.
+- **Network:** CKB testnet (Pudge) · Fiber Network Node v0.10.1
+- **Stack:** Next.js 16 · TypeScript · Tailwind 4 · JSON document store · no backend services
+
+---
+
+## At a Glance
+
+**The problem.** Crypto-native sellers trade used hardware and collectibles in Telegram and Discord
+groups. Buyers won't prepay; sellers won't hand over first. Human middlemen take 2–5%, Escrow.com
+takes ~3% and days, and blind trust loses money on both sides. Many trades never happen.
+
+**The product.** A seller creates a link with an item, a price and a meetup window. The buyer locks
+the amount in a hold invoice, inspects the item in person, then releases or cancels. The seller can
+see "funds secured, not captured" before leaving home.
+
+**What is implemented**
+
+| Area | Status |
+|---|---|
+| Hold invoice created by the product | Implemented — real, on CKB testnet |
+| Buyer payment locks funds (`Received` / `Inflight`) | Implemented |
+| Release settles on-chain (`Paid` / `Success`) | Implemented |
+| Cancel refunds the buyer (`Cancelled` / `Failed`) | Implemented |
+| Order state machine, listing UI, proof drawer, state matrix | Implemented |
+| Responsive layout and accessibility | Verified (8 widths, contrast, focus, targets) |
+| RUSD stablecoin rail | Implemented in code, deferred — faucet returns contract error 26 |
+| In-app payer | A platform-hosted testnet node, labelled as such in the UI |
+| Public relay routing | Not implemented — needs a node with a public announced address |
+| Browser wallet connection | Not implemented |
+| Hosted deployment | Not deployed |
+
+**Run it locally (about two minutes, no funds needed)**
+
+```bash
+cd handoff
+npm install
+npm run mock:fiber    # terminal 1 — local Fiber JSON-RPC simulator
+npm run seed          # terminal 2 — four demo listings
+npm run dev           # terminal 2 — http://localhost:3000
+```
+
+Then use **Seller desk → create a listing → Preview as buyer → Lock → Pay with demo wallet →
+Funds secured → Release** (or **Cancel and refund**).
+
+**On-chain evidence**
+
+- Settle: payment `0x7e37f674174731b0f68cfb8bee8d799d6dadcfde460eb039cacf67f52f4e3fbb` —
+  invoice `Paid`, payment `Success`
+- Refund: payment `0x38c90b846233af0c608d7fd5476a01b7ef17c4e15e2de2f58ebdf2fefca5b391` —
+  invoice `Cancelled`, payment `Failed`
+- Channel funding transaction on testnet (committed):
+  [`0xa50139df…2926e`](https://pudge.explorer.nervos.org/transaction/0xa50139df68bba78bad29fcc1a4a8e63637cadae913c971278765cdc44612926e)
+- Full record: [docs/evidence/2026-12-04-final-e2e.md](docs/evidence/2026-12-04-final-e2e.md)
+
+**Where the code is**
+
+| Path | Contents |
+|---|---|
+| [`handoff/lib/domain/orders.ts`](handoff/lib/domain/orders.ts) | Escrow engine: invoice creation, HELD logic, release, cancel, expiry |
+| [`handoff/lib/fiber/rpc.ts`](handoff/lib/fiber/rpc.ts) | Typed Fiber JSON-RPC client (v0.10.1) |
+| [`handoff/lib/fiber/chain.ts`](handoff/lib/fiber/chain.ts) | Chain hash to invoice currency mapping |
+| [`handoff/app/api/`](handoff/app/api) | HTTP surface used by the UI |
+| [`handoff/design/`](handoff/design) | Product UI: discovery, seller desk, checkout, proof drawer, state matrix |
+
+---
+
+## Overview
+
+Handoff is an escrow flow built on Fiber hold invoices. It is not a marketplace: there is no chat,
+no shipping, no dispute arbitration and no listing feed beyond the demo data. It is one reusable
+escrow link plus an in-person inspection step.
+
+**Who it is for.** People who already hold a stablecoin or CKB and meet in person to trade used
+hardware, cameras, phones or hardware wallets. The first audience is a single crypto-native
+community, not a broad consumer market.
+
+**Why a blockchain is needed.** The funds must be locked by a neutral mechanism that both sides can
+verify, and released only by the buyer's action. A hold invoice does exactly that: the payment is
+committed but not captured, the merchant can prove it is locked, and the buyer can cancel it until
+release. Fiber settles peer-to-peer, so the fee is small enough for a 1% seller fee to work on a
+5 RUSD trade as well as a 3,400 RUSD camera.
+
+---
+
+## Features
+
+| Feature | What the user does | What happens | Status |
+|---|---|---|---|
+| Seller listing | Fills item, price, meetup window, place, inspection notes | `POST /api/handoffs` validates with Zod and stores the listing; a shareable link is generated | Implemented |
+| Buyer checkout | Opens the link and taps Lock | Server creates a Fiber hold invoice (`payment_hash`, 24 h hold window, 15 min payment window); order becomes `AWAITING_PAYMENT` | Implemented |
+| Pay the hold | Taps "Pay with demo wallet" | The platform payer node calls `send_payment`; the merchant node observes `invoice = Received`; order becomes `HELD` | Implemented |
+| Funds-secured proof | Opens the receipt and the Fiber panel | Shows invoice and payment status, the payment hash and the encoded invoice; the preimage stays on the server | Implemented |
+| In-person hand-off | Shows the table pass and inspects the item | No chain action; the seller sees "funds secured, not captured" | Implemented |
+| Release | Confirms "Release … to seller" | `settle_invoice` reveals the preimage; invoice `Paid`, payment `Success`; the channel balance moves on-chain | Implemented |
+| Cancel / refund | Taps "Cancel and refund" | `cancel_invoice` rejects the held payment; invoice `Cancelled`, payment `Failed`; the listing re-opens | Implemented |
+| Expiry | Does nothing | An unpaid invoice expires; the order becomes `EXPIRED` and the listing re-opens. If the invoice races into `Received`, the order becomes `HELD` instead | Implemented |
+| State matrix | Visits `/matrix` | Documents every order, invoice and payment state with its recovery path | Implemented |
+| RUSD pricing | Runs with `DEMO_ASSET=RUSD` | UDT type script is passed through invoices and payments | Limited — real RUSD is blocked by the Stable++ faucet |
+| Public relay routing | — | Multi-hop payments through public relays | Not implemented — needs a publicly reachable node |
+| Browser wallet | — | JoyID/CCC connection instead of the demo payer | Not implemented |
+| Seller payout | — | `payoutInvoice` is modelled but no API sets it | Not implemented |
+| Notifications | — | Email or Telegram updates | Not implemented |
+
+---
+
+## Screenshots
+
+Screenshots are captured from the local build at 1440 px and 390 px. There is no hosted instance,
+so these are the only published views.
+
+| Screen | Desktop | Mobile |
+|---|---|---|
+| Landing | [landing-desktop](docs/screenshots/landing-desktop.png) | [landing-mobile](docs/screenshots/landing-mobile.png) |
+| Seller desk | [seller-desk-desktop](docs/screenshots/seller-desk-desktop.png) | [seller-desk-mobile](docs/screenshots/seller-desk-mobile.png) |
+| Checkout | [funds-secured-desktop](docs/screenshots/funds-secured-desktop.png) | [checkout-mobile](docs/screenshots/checkout-mobile.png) |
+| Funds secured | — | [funds-secured-mobile](docs/screenshots/funds-secured-mobile.png) |
+| Released | — | [released-mobile](docs/screenshots/released-mobile.png) |
+| Refunded | — | [refunded-mobile](docs/screenshots/refunded-mobile.png) |
+| State matrix | [state-matrix-desktop](docs/screenshots/state-matrix-desktop.png) | — |
+
+![Landing page](docs/screenshots/landing-desktop.png)
+
+---
+
+
+## How It Works
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor S as Seller
+    actor B as Buyer
+    participant App as Handoff (Next.js)
+    participant FNN as Fiber node (escrow)
+    participant Pay as Fiber node (payer)
+    participant CKB as CKB testnet
+
+    S->>App: Create listing (item, price, meetup window)
+    App-->>B: Shareable /h/:id link
+    B->>App: Open link, tap Lock
+    App->>FNN: new_invoice (payment_hash, 24h hold, 15m expiry)
+    FNN-->>App: invoice_address, invoice Open
+    B->>App: Pay with demo wallet
+    App->>Pay: send_payment(invoice, max fee, timeout)
+    Pay->>FNN: payment locked in the channel
+    App->>FNN: get_invoice returns Received
+    App-->>B: HELD, "Funds secured in escrow"
+    Note over B,S: In-person meetup and inspection
+    alt Happy path
+        B->>App: Release
+        App->>FNN: settle_invoice(payment_hash, preimage)
+        FNN->>CKB: channel balance updated on-chain
+        FNN-->>App: Paid (payment Success)
+        App-->>S: SOLD, released receipt
+    else Deal falls through
+        B->>App: Cancel and refund
+        App->>FNN: cancel_invoice
+        FNN-->>App: Cancelled (payment Failed)
+        App-->>B: Refunded, listing re-opens
+    end
+```
+
+**What runs where**
+
+- **Frontend** — the design in `handoff/design`, rendered by Next.js App Router pages. It never
+  talks to Fiber directly.
+- **Backend** — Next.js route handlers (`handoff/app/api`), Zod validation and domain services in
+  `handoff/lib/domain`.
+- **Fiber adapter** — `handoff/lib/fiber` is the only module that speaks JSON-RPC to FNN. It derives
+  the invoice currency from `node_info.chain_hash` instead of hardcoding a network.
+- **Storage** — one JSON document (`handoff/data/db.json`, gitignored) behind a repository
+  interface. No external database.
+- **Chain** — two FNN v0.10.1 nodes (merchant and payer) with a public channel; CKB testnet settles
+  channel state.
+
+**State machine enforced by the server**
+
+```text
+AWAITING_PAYMENT -- invoice Received --> HELD -- settle --> RELEASED
+       |                                 |
+       | invoice Expired/Cancelled       +-- cancel -----> CANCELLED
+       +-----------------------------------------------> EXPIRED
+```
+
+`HELD` follows the merchant's invoice state, not the sender's payment status: on FNN the merchant
+node has no sender session for an incoming hold. Expiry is only applied when the node confirms the
+invoice can no longer be paid; if it raced into `Received`, the order becomes `HELD` instead. See
+[docs/evidence/2026-12-04-code-review.md](docs/evidence/2026-12-04-code-review.md).
+
+The hold-invoice preimage is the release secret. It is stored with the order, used by
+`settle_invoice`, and removed from every HTTP response by `handoff/lib/domain/order-view.ts`; a unit
+test pins that behaviour.
+
+---
+
+## Technology Stack
+
+| Layer | Technology | Used for |
+|---|---|---|
+| Frontend | Next.js 16.5 (App Router), React 19.3, TypeScript 5 | Routes, server rendering, strict typing |
+| Styling | Tailwind CSS 4.3 plus the imported design system | UI tokens, layouts, responsive behaviour |
+| Icons | lucide-react | Icon set used by the design |
+| Fonts | Google Fonts (Plus Jakarta Sans, Barlow Condensed, JetBrains Mono) | Typography; system fonts are the fallback |
+| Validation | Zod 3.24 | Request bodies and environment parsing |
+| Backend | Next.js route handlers on the Node runtime | REST API consumed by the UI |
+| Domain | Plain TypeScript services and an explicit state machine | Escrow rules and invariants |
+| Storage | JSON document behind a repository interface | Listings, orders, events |
+| Blockchain | CKB testnet (Pudge) | Channel funding and settlement |
+| Payments | Fiber Network Node v0.10.1 over JSON-RPC | Hold invoices, transfers, settlement |
+| Tooling | ESLint 10, Vitest 3, tsx, Next build | Lint, unit tests, scripts, production build |
+
+---
+
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        UI["Next.js UI<br/>design/<br/>/ · /sell · /h/[id] · /matrix"]
+    end
+
+    subgraph App["Handoff server (Next.js)"]
+        API["Route handlers<br/>app/api/*"]
+        DOM["Domain services<br/>lib/domain"]
+        FIB["Fiber adapter<br/>lib/fiber"]
+        REPO["Repository<br/>lib/db"]
+        STORE[("JSON store<br/>data/db.json")]
+    end
+
+    subgraph Nodes["Fiber Network Node v0.10.1"]
+        ESC["Merchant node<br/>RPC 8227"]
+        PAY["Payer node<br/>RPC 8237"]
+    end
+
+    CKB["CKB testnet"]
+
+    UI --> API
+    API --> DOM
+    DOM --> FIB
+    DOM --> REPO --> STORE
+    FIB --> ESC
+    FIB --> PAY
+    ESC <-->|"public channel, 300 CKB"| PAY
+    ESC --> CKB
+    PAY --> CKB
+```
+
+The browser only speaks HTTP to the Next.js server. The server owns the preimage, talks to both
+Fiber nodes and keeps order state locally. Settlement is never inferred from the UI: invoice and
+payment statuses come from FNN and are re-read before a terminal state is persisted.
+
+Fiber errors are mapped to explicit API codes (`INSUFFICIENT_LIQUIDITY`, `INVOICE_EXPIRED`,
+`PAYMENT_FAILED`, `CONFLICT`, `NOT_FOUND`, `FIBER_UNAVAILABLE`) in
+`handoff/lib/http/errors.ts`, so the UI can offer a recovery action instead of a dead end.
+
+Further detail: [docs/architecture.md](docs/architecture.md) · RPC schemas and units:
+[docs/04-FIBER.md](docs/04-FIBER.md) · decision log: [docs/06-DECISIONS.md](docs/06-DECISIONS.md).
+
+---
+
+## Getting Started
+
+**Prerequisites:** Node.js 20.9 or newer (developed on Node 24), npm. No database, Docker or wallet
+is required for the local demo.
+
+### Local demo (mock rail)
+
+```bash
+git clone <this-repository>
+cd handoff
+npm install
+
+# terminal 1 — local Fiber JSON-RPC simulator on ports 18227 / 18228
+npm run mock:fiber
+
+# terminal 2
+npm run seed          # four demo listings
+npm run dev           # http://localhost:3000
+```
+
+Open **http://localhost:3000**, then use Seller desk → create a listing → Preview as buyer → Lock →
+Pay with demo wallet → Funds secured → Release (or Cancel and refund).
+
+Checks:
+
+```bash
+npm run check     # typecheck, lint, 38 unit tests
+npm run verify    # mock end-to-end: release, cancel, expiry (starts its own mock on 18227)
+npm run build     # production build
+npm run start     # serve the build on :3000
+```
+
+### Real testnet mode
+
+Node setup, faucet claims and channel opening are documented in
+[docs/08-RUNBOOK.md](docs/08-RUNBOOK.md). With two funded nodes running (escrow RPC 8227, payer RPC
+8237):
+
+```powershell
+cd handoff
+npm run seed            # listings priced in CKB
+npm run serve:real      # app on :3000 against the real nodes
+npm run e2e:real        # create, pay, HELD, release   (spends 0.5 CKB)
+npm run e2e:real:cancel # create, pay, HELD, refund    (spends and returns 0.5 CKB)
+```
+
+Both scripts assert against the node (`Paid`/`Success`, `Cancelled`/`Failed`) and print a JSON
+summary.
+
+**Routes:** `/` discovery, `/sell` seller desk, `/h/:id` checkout, `/matrix` state matrix,
+`/api/health` rail health, `/api/fiber/status` node version, asset and channels.
+
+Detailed setup and troubleshooting: [docs/getting-started.md](docs/getting-started.md).
+
+---
+
+## Configuration
+
+Copy [`handoff/.env.example`](handoff/.env.example) to `handoff/.env.local`. Every variable is
+optional; the defaults target the local mock rail.
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `FIBER_RPC_URL` | no | `http://127.0.0.1:8227` | Merchant/escrow FNN JSON-RPC endpoint |
+| `FIBER_RPC_TOKEN` | no | — | Bearer token when the node enables auth |
+| `PAYER_RPC_URL` | no | `http://127.0.0.1:8237` | Payer FNN endpoint used by the in-app payer |
+| `PAYER_RPC_TOKEN` | no | — | Bearer token for the payer node |
+| `DEMO_MODE` | no | `true` | `true` uses the mock rail, `false` uses real FNN |
+| `DEMO_PAYER` | no | `true` | Enables the in-app payer button; set `false` for a public deployment where buyers pay from their own wallet |
+| `DEMO_ASSET` | no | `CKB` | Pricing asset: `CKB` or `RUSD` |
+| `RUSD_TYPE_SCRIPT` | only for `RUSD` | — | Exact UDT type script JSON; the mock placeholder is deliberately invalid |
+| `FEE_BPS` | no | `100` | Seller fee in basis points (100 = 1%) |
+| `PAYER_MAX_FEE_BPS` | no | `100` | Cap on the routing fee the payer accepts |
+| `PAYMENT_TIMEOUT_SECONDS` | no | `90` | `send_payment` timeout |
+| `DATA_DIR` | no | `./data` | Where `db.json` is written |
+| `NEXT_PUBLIC_APP_URL` | no | `http://localhost:3000` | Base URL used when building share links |
+
+Never commit `.env.local`, node keys (`data/ckb/key`, `fiber/store`) or wallet seeds; `.gitignore`
+excludes them.
+
+---
+
+
+## Blockchain Integration
+
+No smart contracts were written or deployed by this project. Handoff integrates with Fiber at the
+RPC level; the on-chain logic belongs to the Fiber protocol.
+
+| Item | Value |
+|---|---|
+| Chain | CKB testnet (Pudge) |
+| Chain hash | `0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606` |
+| Node software | Fiber Network Node v0.10.1 (`fnn`, `fnn-cli`) |
+| Contracts authored here | None |
+| Protocol scripts | Funding lock, commitment lock and simple UDT, shipped with Fiber ([fiber-scripts](https://github.com/nervosnetwork/fiber-scripts)); executed by the node, not by this code |
+| RUSD dependency | Stable++'s `stablepp-usdpp-typescript` (`code_hash 0x1142755a…f21a`, `args 0x878fcc6f…439b`); currently blocked by its faucet |
+| Bank/wallet SDK | None; the demo payer is a node-side testnet wallet |
+
+Public testnet artefacts:
+
+| Item | Value |
+|---|---|
+| Merchant node address | `ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqdlsp4ghcdgdsc4camcqy5cr83dhgehj6gc03ka8` |
+| Payer node address | `ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtn00x47gahkqj053ljxutk6sfceytv3qqeatkj0` |
+| Public channel | `0x847f01ad8e28a4db9fedba8254c739155a6818c05b78d6eeab0be79979d6659f`, 300 CKB, `ChannelReady` |
+| Channel funding transaction | [`0xa50139df…2926e`](https://pudge.explorer.nervos.org/transaction/0xa50139df68bba78bad29fcc1a4a8e63637cadae913c971278765cdc44612926e), committed on testnet |
+| Earlier private channel | `0xa109cae2e53d5afdcf751e173831f94b62ce71d832b5e5bcdda3e3b7c6ade735`, 500 CKB |
+
+RPC methods used by the app: `node_info`, `new_invoice`, `get_invoice`, `send_payment`,
+`get_payment`, `settle_invoice`, `cancel_invoice`, `list_channels`. Channel opening
+(`connect_peer`, `open_channel`) is only used by the runbook scripts.
+
+Verified flows:
+
+| Flow | Payment hash | Result |
+|---|---|---|
+| Settle | `0x7e37f674174731b0f68cfb8bee8d799d6dadcfde460eb039cacf67f52f4e3fbb` | invoice `Paid`, payment `Success`, order `RELEASED` |
+| Refund | `0x38c90b846233af0c608d7fd5476a01b7ef17c4e15e2de2f58ebdf2fefca5b391` | invoice `Cancelled`, payment `Failed`, order `CANCELLED`, listing re-opened |
+| Settle (earlier) | `0x810d363bb4eb41c9dcbddd8f8a20d58014b259c7baae37b15796e67e240fa7d4` | `Paid` / `Success` |
+| Settle (earlier) | `0xfaabc55f2eda0304bcb3dcda541b8fdee0c285bd63a6b1e0ac96b614e07cc212` | `Paid` / `Success` |
+
+These are Fiber payment hashes, not CKB transaction hashes. Settlement is visible as a channel
+balance change; the amounts are recorded in the evidence documents.
+
+Network, contracts, addresses and wallet requirements are documented in detail in
+[docs/smart-contracts.md](docs/smart-contracts.md).
+
+---
+
+## Testing
+
+| Suite | Command | Scope |
+|---|---|---|
+| Typecheck, lint, unit tests | `npm run check` | TypeScript, ESLint, 38 Vitest tests |
+| Unit tests only | `npm test` | Amount parsing and formatting, order state machine, chain-to-currency mapping, Fiber error mapping, preimage redaction |
+| Coverage | `npm run test:coverage` | Vitest coverage report |
+| Mock end-to-end | `npm run verify` | create, pay, HELD, release; cancel; expiry, against the mock node |
+| Real end-to-end (settle) | `npm run e2e:real` | Through the product API on CKB testnet; asserts `Paid`/`Success` |
+| Real end-to-end (refund) | `npm run e2e:real:cancel` | Asserts `Cancelled`/`Failed` and that the listing re-opens |
+| RUSD smoke | `npm run smoke:rusd` | Preflights the payer's RUSD balance and exits clearly while the faucet is broken |
+
+UI verification was run with a Playwright harness kept outside the repository because it embeds
+machine-specific paths. Results from the last run:
+
+```text
+interaction flows   52 steps, 0 failures, no console errors   (1440 / 768 / 390)
+layout sweep        40 checks, 0 overflow, 0 console errors   (5 routes x 8 widths)
+contrast            0 failing text styles (WCAG AA, measured)
+keyboard focus      22 tab stops, 0 without a visible ring
+tap targets         0 controls under 24 x 24 px
+```
+
+References: [final end-to-end](docs/evidence/2026-12-04-final-e2e.md),
+[responsive audit](docs/evidence/2026-12-04-responsive-audit.md),
+[design and contrast pass](docs/evidence/2026-12-04-studio-redesign.md).
+
+Known limitations:
+
+- The real end-to-end scripts need two funded FNN nodes with an open channel and are not CI-safe.
+- There is no CI pipeline and no browser-test runner committed to the repository.
+- Multi-hop routing, RUSD and wallet connection cannot be tested end-to-end yet.
+
+---
+
+## Deployment
+
+There is no public deployment of this project. The application is deployed by running a Node
+process with a reachable Fiber node and a persistent data directory.
+
+| Piece | Requirement |
+|---|---|
+| App host | A long-running Node process (`npm run build`, `npm run start`); serverless is unsuitable because the JSON store and the FNN connection are stateful |
+| Fiber node | FNN v0.10.1 reachable from the app, preferably with a public announced address |
+| Payer | A second funded node behind `PAYER_RPC_URL`, or `DEMO_PAYER=false` so buyers pay from their own wallet |
+| Storage | `DATA_DIR` on a persistent volume; the JSON store is lost on redeploy |
+| Secrets | `FIBER_RPC_TOKEN` and `PAYER_RPC_TOKEN` through the host's secret manager |
+| TLS | Standard HTTPS for the app; required if Fiber RPC is proxied |
+
+After deployment, check `GET /api/health` and `GET /api/fiber/status`, then run one small trade and
+confirm the invoice moves from `Open` to `Received` to `Paid` on the node.
+
+Full notes: [docs/deployment.md](docs/deployment.md). Node setup:
+[docs/08-RUNBOOK.md](docs/08-RUNBOOK.md).
+
+---
+
+
+## Roadmap
+
+None of the following is implemented:
+
+1. Restore the RUSD rail once Stable++ fixes its faucet or supplies testnet RUSD.
+2. Run the merchant node on a host with a public address so payments can arrive over public relays.
+3. Add a browser wallet (JoyID or CCC) so buyers are not dependent on the demo payer.
+4. Wire seller payouts through `payoutInvoice`, which is modelled but unused.
+5. Replace the JSON store with a database, add idempotency keys and an append-only event log.
+6. Add email or Telegram notifications for "funds secured" and "release due".
+7. Add seller reputation and a path for the "not as described after release" case.
+8. Add rate limits, RPC authentication in front of the app, tracing and CI.
+
+---
+
+## Contributing
+
+The project follows a documentation-first workflow: changes start from a written acceptance
+criterion in [docs/](docs), Fiber calls stay inside `handoff/lib/fiber`, and every change must pass
+`npm run check` and `npm run build`. Decisions are recorded in
+[docs/06-DECISIONS.md](docs/06-DECISIONS.md); open questions live in
+[docs/07-OPEN-QUESTIONS.md](docs/07-OPEN-QUESTIONS.md).
+
+## License
+
+No open-source license has been chosen for this repository. Add a `LICENSE` file before any public
+release.
+
+---
+
+## Repository Layout
+
+```text
+repository/
+├── README.md                  project overview (this file)
+├── docs/
+│   ├── README.md              documentation index
+│   ├── architecture.md        components, data flow, Fiber interaction
+│   ├── getting-started.md     setup and troubleshooting
+│   ├── smart-contracts.md     network, contracts, addresses, wallets
+│   ├── deployment.md          hosting requirements
+│   ├── 01-PRODUCT.md … 10-VALIDATION.md   project log: product, plan, ADRs, runbook
+│   ├── evidence/              verified claims, payment hashes, audits
+│   └── screenshots/           UI screenshots used above
+├── tools/
+│   └── check-links.mjs        internal Markdown link checker
+└── handoff/                   application (Next.js)
+    ├── app/                   routes, API handlers, layout
+    ├── components/            shell and providers
+    ├── design/                product UI (pages, components, domain, seed data)
+    ├── lib/                   env, Fiber adapter, domain, db, http, utils
+    ├── scripts/               mock node, seed, end-to-end scripts, real-mode launcher
+    ├── public/                product images and attribution
+    ├── tests/                 Vitest suites
+    └── README.md              application notes (design import, real mode)
+```
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/README.md](docs/README.md) | Index of all documentation |
+| [docs/architecture.md](docs/architecture.md) | Components, data flow, Fiber interaction, constraints |
+| [docs/getting-started.md](docs/getting-started.md) | Local setup, environment, mock and real mode, troubleshooting |
+| [docs/smart-contracts.md](docs/smart-contracts.md) | Network, contracts, addresses, wallet requirements |
+| [docs/deployment.md](docs/deployment.md) | Build, hosting, production configuration |
+| [docs/04-FIBER.md](docs/04-FIBER.md) | Verified v0.10.1 RPC schemas, units, hold-invoice lifecycle |
+| [docs/06-DECISIONS.md](docs/06-DECISIONS.md) | Decision log |
+| [docs/07-OPEN-QUESTIONS.md](docs/07-OPEN-QUESTIONS.md) | Unknowns and their resolution |
+| [docs/08-RUNBOOK.md](docs/08-RUNBOOK.md) | Node setup, mock mode, troubleshooting |
+| [docs/09-DEMO-WALKTHROUGH.md](docs/09-DEMO-WALKTHROUGH.md) | Demo walkthrough script |
+| [docs/evidence/](docs/evidence) | Evidence for every technical claim |
+
+## Known Gaps
+
+- No hosted deployment; the app must be run locally.
+- No demo recording is included in the repository; the walkthrough script is in
+  `docs/09-DEMO-WALKTHROUGH.md`.
+- RUSD cannot be demonstrated until the Stable++ faucet is fixed.
+- No license file yet.
+
