@@ -1,0 +1,83 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { createHandoff } from "../lib/domain/handoffs";
+import { getEnv } from "../lib/env";
+
+process.env.DATA_DIR ??= "./data";
+process.env.DEMO_MODE ??= "true";
+process.env.DEMO_ASSET ??= "RUSD";
+process.env.RUSD_TYPE_SCRIPT ??= JSON.stringify({
+  code_hash: `0x${"0".repeat(64)}`,
+  hash_type: "type",
+  args: "0x",
+});
+
+// Prices are sized per asset so the demo loop fits inside the testnet channel:
+// RUSD-scale listings are meaningless on the CKB rail (a 300 CKB channel cannot lock 2500 CKB).
+const PRICES: Record<"RUSD" | "CKB", [string, string, string, string]> = {
+  RUSD: ["5", "1250", "3400", "820"],
+  CKB: ["0.5", "1.25", "3.4", "0.82"],
+};
+
+const asset = process.env.DEMO_ASSET === "CKB" ? "CKB" : "RUSD";
+const [p1, p2, p3, p4] = PRICES[asset];
+
+const items = [
+  {
+    title: "Coldcard Q Hardware Signer (Sealed)",
+    description:
+      "Factory-sealed Coldcard Q with tamper-evident bag intact. Bring your phone to verify serial and bag seal at the table before releasing the funds.",
+    price: p1,
+    location: "Blue Bottle Coffee, Mint Plaza SF",
+    meetupStart: "2026-12-04T17:00:00.000Z",
+    meetupEnd: "2026-12-04T19:00:00.000Z",
+  },
+  {
+    title: "NVIDIA RTX 4090 Founders Edition 24GB",
+    description:
+      "Original box, 12VHPWR adapter, receipt included. Happy to run a 5-minute FurMark or port check on my compact test bench during the meetup.",
+    price: p2,
+    location: "Capital One Cafe, Union Square",
+    meetupStart: "2026-12-03T20:00:00.000Z",
+    meetupEnd: "2026-12-03T22:00:00.000Z",
+  },
+  {
+    title: "Leica M10-R Digital Rangefinder + 35mm Summicron",
+    description:
+      "Clean rangefinder patch, zero sensor dust, shutter count under 4,200. Includes two batteries, charger, and leather half-case.",
+    price: p3,
+    location: "Sightglass Coffee, SoMa",
+    meetupStart: "2026-12-05T18:00:00.000Z",
+    meetupEnd: "2026-12-05T19:30:00.000Z",
+  },
+  {
+    title: "iPhone 16 Pro 256GB Natural Titanium (Unlocked)",
+    description:
+      "Battery health 100%, AppleCare+ eligible, clean IMEI. We can verify carrier unlock and Face ID together before release.",
+    price: p4,
+    location: "Ferry Building South Arcade",
+    meetupStart: "2026-12-04T21:00:00.000Z",
+    meetupEnd: "2026-12-04T22:30:00.000Z",
+  },
+];
+
+async function main(): Promise<void> {
+  const env = getEnv();
+  const dbPath = path.resolve(process.cwd(), env.dataDir, "db.json");
+  await fs.rm(dbPath, { force: true });
+
+  process.stdout.write(`seeding ${items.length} listings for ${env.demoAsset}\n`);
+
+  for (const item of items) {
+    const handoff = await createHandoff({
+      ...item,
+      sellerName: "Demo seller",
+    });
+    process.stdout.write(`seeded ${handoff.id} — ${handoff.title} (${handoff.price} ${env.demoAsset})\n`);
+  }
+}
+
+main().catch((error) => {
+  process.stderr.write(`${error instanceof Error ? error.stack : String(error)}\n`);
+  process.exit(1);
+});
