@@ -89,7 +89,7 @@ export function HandoffCard({
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-6 bg-[#F3F3F3] text-[#454545]">
             <Package className="w-8 h-8" aria-hidden="true" />
-            <span className="text-xs font-semibold text-center line-clamp-2 max-w-[200px]">
+            <span className="text-xs font-semibold text-center line-clamp-2 max-w-[200px] break-words">
               {handoff.title}
             </span>
           </div>

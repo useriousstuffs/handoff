@@ -264,7 +264,12 @@ export function StateMatrixPage({ onNavigate }: StateMatrixPageProps) {
             <h2 className="font-display text-lg font-bold text-[#181818]">
               Core escrow state matrix
             </h2>
-            <div className="rounded-[20px] bg-white shadow-[0_6px_20px_rgba(0,0,0,0.06)] overflow-x-auto">
+            <div
+              className="rounded-[20px] bg-white shadow-[0_6px_20px_rgba(0,0,0,0.06)] overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E3300]"
+              role="region"
+              aria-label="Core escrow state matrix, scrolls horizontally on narrow screens"
+              tabIndex={0}
+            >
               <table className="w-full text-left border-collapse min-w-[820px]">
                 <thead>
                   <tr className="border-b border-[#EAEAEA] bg-[#F8F8F8] font-condensed text-xs font-extrabold uppercase tracking-wider text-[#525252]">

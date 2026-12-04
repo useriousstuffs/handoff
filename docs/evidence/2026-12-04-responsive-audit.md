@@ -144,3 +144,44 @@ correct behaviour, not a failure.
 **Regression coverage:** `audit-flows.js` gained a `header-anchors` step that clicks both links on
 every viewport (desktop nav and the mobile menu) and asserts the section lands in view. Full suite:
 **48/48 steps, 0 failures**.
+
+
+## Extended sweep — 16 widths (2026-12-04)
+
+Re-ran the layout audit on the current build with more breakpoints and a long-content fixture.
+
+- Widths: 320, 360, 375, 390, 414, 430, 480, 600, 768, 834, 1024, 1180, 1280, 1440, 1680, 1920
+- Routes: `/`, `/sell`, `/matrix`, `/h/:id`, `/h/does-not-exist`, plus an edge-case listing with a
+  120-character title (one 96-character unbroken token), a 600-character description and a
+  140-character location
+- **96 page checks**
+
+Result:
+
+```
+page-level overflow     0 pages
+tap targets < 24x24     0 controls
+console errors          0 pages
+```
+
+Two issues found and fixed:
+
+1. **Long unbroken titles clipped in the card image fallback.** The fallback label used
+   `line-clamp-2` without word breaking, so a single long token was cut instead of wrapped
+   (`scrollWidth 737` vs `clientWidth 200`). Added `break-words`; measured again at
+   320/390/430/768/1440/1920: `horizontalOverflow 0` at every width.
+2. **The state-matrix table could not be scrolled with the keyboard.** The table sits in an
+   `overflow-x-auto` container (by design, `min-w-[820px]`), but the region was not focusable.
+   Added `role="region"`, an `aria-label` and `tabIndex={0}` with a visible focus ring. Verified:
+   `tabIndex 0`, `role region`, scrolls at 320–768, page overflow 0.
+
+Post-fix verification also covered the seller success panel, which shows a long share URL:
+
+```
+320 / 390 / 430      page overflow 0
+768 / 1440 / 1920    page overflow 0
+flow suite           52 steps, 0 failures
+```
+
+The share-URL field still truncates with an ellipsis inside its own row (the copy button remains),
+which is the intended behaviour for a single-line copy field.
