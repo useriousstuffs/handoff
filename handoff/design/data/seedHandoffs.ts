@@ -1,0 +1,187 @@
+import { HandoffItem, createOrderForHandoff, generateDeterministicHash } from '../domain/escrow';
+
+export const SEED_HANDOFFS: HandoffItem[] = [
+  {
+    id: 'h-coldcard-5',
+    title: 'Coldcard Q Hardware Signer (Sealed)',
+    description:
+      'Factory-sealed Coldcard Q with tamper-evident bag intact. Bring your phone to verify serial and bag seal at the table before releasing RUSD.',
+    priceRusd: '5',
+    meetupPlace: 'Blue Bottle Coffee, Mint Plaza SF',
+    meetupStartsAt: '2026-12-04T17:00:00.000Z',
+    meetupEndsAt: '2026-12-04T19:00:00.000Z',
+    status: 'OPEN',
+    sellerAlias: '0x71c…9a4e',
+    imageUrl: '/src/assets/images/hardware_wallet_studio_1796314011478.jpg',
+    createdAt: '2026-12-03T11:30:00.000Z',
+    order: null,
+  },
+  {
+    id: 'h-rtx-4090',
+    title: 'NVIDIA RTX 4090 Founders Edition 24GB',
+    description:
+      'Original box, 12VHPWR adapter, receipt included. Happy to run a 5-minute FurMark or port check on my compact test bench during the meetup.',
+    priceRusd: '1,250',
+    meetupPlace: 'Capital One Cafe, Union Square',
+    meetupStartsAt: '2026-12-03T20:00:00.000Z',
+    meetupEndsAt: '2026-12-03T22:00:00.000Z',
+    status: 'RESERVED',
+    sellerAlias: '0x94a…3d12',
+    imageUrl: '/src/assets/images/gpu_founders_studio_1796314011144.jpg',
+    createdAt: '2026-12-03T09:15:00.000Z',
+    order: {
+      ...createOrderForHandoff(
+        { id: 'h-rtx-4090', priceRusd: '1250' },
+        new Date('2026-12-03T13:10:00.000Z')
+      ),
+      status: 'HELD',
+      invoiceStatus: 'Received',
+      paymentStatus: 'Inflight',
+      heldAt: '2026-12-03T13:12:18.000Z',
+    },
+  },
+  {
+    id: 'h-leica-m10r',
+    title: 'Leica M10-R Digital Rangefinder + 35mm Summicron',
+    description:
+      'Clean rangefinder patch, zero sensor dust, shutter count under 4,200. Includes two batteries, charger, and leather half-case.',
+    priceRusd: '3,400',
+    meetupPlace: 'Sightglass Coffee, SoMa',
+    meetupStartsAt: '2026-12-02T18:00:00.000Z',
+    meetupEndsAt: '2026-12-02T19:30:00.000Z',
+    status: 'SOLD',
+    sellerAlias: '0x3b8…e04f',
+    imageUrl: '/src/assets/images/rangefinder_camera_studio_1796314011823.jpg',
+    createdAt: '2026-12-02T10:00:00.000Z',
+    order: {
+      ...createOrderForHandoff(
+        { id: 'h-leica-m10r', priceRusd: '3400' },
+        new Date('2026-12-02T16:40:00.000Z')
+      ),
+      status: 'RELEASED',
+      invoiceStatus: 'Paid',
+      paymentStatus: 'Success',
+      heldAt: '2026-12-02T16:42:04.000Z',
+      settledAt: '2026-12-02T18:24:51.000Z',
+    },
+  },
+  {
+    id: 'h-iphone-16pro',
+    title: 'iPhone 16 Pro 256GB Natural Titanium (Unlocked)',
+    description:
+      'Battery health 100%, AppleCare+ eligible, clean IMEI. We can verify carrier unlock and Face ID together before release.',
+    priceRusd: '820',
+    meetupPlace: 'Ferry Building South Arcade',
+    meetupStartsAt: '2026-12-04T21:00:00.000Z',
+    meetupEndsAt: '2026-12-04T22:30:00.000Z',
+    status: 'OPEN',
+    sellerAlias: '0x52f…81c0',
+    imageUrl: '/src/assets/images/titanium_smartphone_studio_1796314012084.jpg',
+    createdAt: '2026-12-03T10:45:00.000Z',
+    order: null,
+  },
+];
+
+// Additional deterministic edge-case records accessible via /matrix or direct URL
+export const EDGE_CASE_HANDOFFS: Record<string, HandoffItem> = {
+  'h-edge-dust': {
+    id: 'h-edge-dust',
+    title: 'Fiber Micro-Channel Calibration Key (Sub-cent test)',
+    description:
+      'Micro-denomination test handoff demonstrating 8-decimal RUSD formatting and near-zero fee routing on Fiber hold invoices.',
+    priceRusd: '0.00000001',
+    meetupPlace: 'Testnet Verification Desk',
+    meetupStartsAt: '2026-12-04T18:00:00.000Z',
+    meetupEndsAt: '2026-12-04T19:00:00.000Z',
+    status: 'RESERVED',
+    sellerAlias: '0x11a…0001',
+    createdAt: '2026-12-03T12:00:00.000Z',
+    order: {
+      ...createOrderForHandoff(
+        { id: 'h-edge-dust', priceRusd: '0.00000001' },
+        new Date('2026-12-03T12:05:00.000Z')
+      ),
+      status: 'HELD',
+      invoiceStatus: 'Received',
+      paymentStatus: 'Success',
+      heldAt: '2026-12-03T12:06:00.000Z',
+    },
+  },
+  'h-edge-long': {
+    id: 'h-edge-long',
+    title:
+      'Custom CNC Machined Aluminum Mechanical Keyboard 65% Gasket Mount with Brass Weight, Extra Solder PCB, and Lubed Linear Switches',
+    description:
+      'Includes full original pelican carrying case, extra FR4 and polycarbonate plates, spare daughterboard cable, and verified QMK/VIA flashing test. Note that the meetup window listed here has already elapsed so buyers can verify how past-window warnings appear clearly before locking funds. Please inspect anodized top case corners under bright light, test every key in a switch tester, and verify USB-C port stability in person before tapping Release. No surprise deductions: the 1% seller fee is already calculated in the escrow breakdown on the receipt panel.',
+    priceRusd: '1,000',
+    meetupPlace: 'Noisebridge Hackerspace Lobby, 272 Capp St, San Francisco',
+    meetupStartsAt: '2026-12-01T17:00:00.000Z',
+    meetupEndsAt: '2026-12-01T18:30:00.000Z',
+    status: 'OPEN',
+    sellerAlias: '0x88e…44b2',
+    createdAt: '2026-11-30T09:00:00.000Z',
+    order: null,
+  },
+  'h-edge-expired': {
+    id: 'h-edge-expired',
+    title: 'Sony FE 24-70mm f/2.8 GM II Lens',
+    description:
+      'Mint glass, includes hood, caps, and pouch. Bring an E-mount body to test autofocus and aperture blades.',
+    priceRusd: '1,650',
+    meetupPlace: 'Philz Coffee, Berry St',
+    meetupStartsAt: '2026-12-04T20:00:00.000Z',
+    meetupEndsAt: '2026-12-04T21:30:00.000Z',
+    status: 'OPEN',
+    sellerAlias: '0x29d…71f9',
+    createdAt: '2026-12-03T07:00:00.000Z',
+    order: {
+      id: 'ord_expired_demo',
+      handoffId: 'h-edge-expired',
+      status: 'EXPIRED',
+      invoiceStatus: 'Expired',
+      paymentStatus: 'Created',
+      invoice: `fibt1rusd1650q9${generateDeterministicHash('expired').slice(2, 34)}hold`,
+      paymentHash: generateDeterministicHash('expired'),
+      amountRusd: '1,650',
+      sellerFeeRusd: '16.50',
+      netToSellerRusd: '1,633.50',
+      createdAt: '2026-12-02T07:00:00.000Z',
+      expiresAt: '2026-12-03T07:00:00.000Z',
+      heldAt: null,
+      settledAt: null,
+      cancelledAt: null,
+      errorScenario: 'NONE',
+    },
+  },
+  'h-edge-cancelled': {
+    id: 'h-edge-cancelled',
+    title: 'Steam Deck OLED 1TB Limited Edition',
+    description:
+      'Translucent shell, carrying case, charger. Buyer inspected dead pixel test and decided to pass; funds returned cleanly.',
+    priceRusd: '580',
+    meetupPlace: 'Metreon Food Court, 4th St',
+    meetupStartsAt: '2026-12-04T19:00:00.000Z',
+    meetupEndsAt: '2026-12-04T20:30:00.000Z',
+    status: 'OPEN',
+    sellerAlias: '0x64c…19a7',
+    createdAt: '2026-12-03T08:30:00.000Z',
+    order: {
+      id: 'ord_cancelled_demo',
+      handoffId: 'h-edge-cancelled',
+      status: 'CANCELLED',
+      invoiceStatus: 'Cancelled',
+      paymentStatus: 'Failed',
+      invoice: `fibt1rusd580q9${generateDeterministicHash('cancelled').slice(2, 34)}hold`,
+      paymentHash: generateDeterministicHash('cancelled'),
+      amountRusd: '580',
+      sellerFeeRusd: '5.80',
+      netToSellerRusd: '574.20',
+      createdAt: '2026-12-03T08:40:00.000Z',
+      expiresAt: '2026-12-04T08:40:00.000Z',
+      heldAt: '2026-12-03T08:42:00.000Z',
+      settledAt: null,
+      cancelledAt: '2026-12-03T09:10:00.000Z',
+      errorScenario: 'NONE',
+    },
+  },
+};

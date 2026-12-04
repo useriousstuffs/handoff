@@ -1,0 +1,233 @@
+import type {
+  ErrorScenario,
+  EscrowOrder,
+  HandoffItem,
+  HandoffStatus,
+  OrderStatus,
+  InvoiceStatus,
+  PaymentStatus,
+} from "../domain/escrow";
+import { calculateFeeBreakdown } from "../domain/escrow";
+
+type ApiEnvelope<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: { code: string; message: string } };
+
+type ApiHandoff = {
+  id: string;
+  sellerId: string;
+  title: string;
+  description: string;
+  price: string;
+  asset: "CKB" | "RUSD";
+  meetupStart: string;
+  meetupEnd: string;
+  location: string;
+  status: HandoffStatus;
+  createdAt: string;
+};
+
+type ApiOrder = {
+  id: string;
+  handoffId: string;
+  status: OrderStatus;
+  amount: string;
+  fee: string;
+  feeBps: number;
+  asset: "CKB" | "RUSD";
+  invoiceAddress: string;
+  paymentHash: string;
+  paymentStatus?: PaymentStatus;
+  invoiceStatus?: InvoiceStatus;
+  createdAt: string;
+  heldAt?: string;
+  releasedAt?: string;
+  cancelledAt?: string;
+  expiresAt: string;
+  lastError?: string;
+};
+
+const DESIGN_META: Record<string, { imageUrl?: string; sellerAlias: string }> = {
+  "Coldcard Q Hardware Signer (Sealed)": {
+    imageUrl: "/src/assets/images/hardware_wallet_studio_1796314011478.jpg",
+    sellerAlias: "0x71c…9a4e",
+  },
+  "NVIDIA RTX 4090 Founders Edition 24GB": {
+    imageUrl: "/src/assets/images/gpu_founders_studio_1796314011144.jpg",
+    sellerAlias: "0x94a…3d12",
+  },
+  "Leica M10-R Digital Rangefinder + 35mm Summicron": {
+    imageUrl: "/src/assets/images/rangefinder_camera_studio_1796314011823.jpg",
+    sellerAlias: "0x3b8…e04f",
+  },
+  "iPhone 16 Pro 256GB Natural Titanium (Unlocked)": {
+    imageUrl: "/src/assets/images/titanium_smartphone_studio_1796314012084.jpg",
+    sellerAlias: "0x52f…81c0",
+  },
+};
+
+export class DesignApiError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "DesignApiError";
+  }
+}
+
+async function api<T>(url: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      cache: "no-store",
+      ...init,
+      headers: {
+        "content-type": "application/json",
+        ...(init?.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new DesignApiError("NETWORK", "Could not reach Handoff. Check your connection.");
+  }
+
+  let payload: ApiEnvelope<T>;
+  try {
+    payload = (await response.json()) as ApiEnvelope<T>;
+  } catch {
+    throw new DesignApiError("BAD_RESPONSE", "Handoff returned an unreadable response.");
+  }
+
+  if (!payload.ok) {
+    throw new DesignApiError(payload.error.code, payload.error.message);
+  }
+  return payload.data;
+}
+
+function mapOrder(order: ApiOrder | null): EscrowOrder | null {
+  if (!order) return null;
+  const breakdown = calculateFeeBreakdown(order.amount);
+  const errorScenario: ErrorScenario = order.lastError ? "PAYOUT_PENDING" : "NONE";
+
+  return {
+    id: order.id,
+    handoffId: order.handoffId,
+    status: order.status,
+    invoiceStatus: (order.invoiceStatus ?? "None") as InvoiceStatus,
+    paymentStatus: (order.paymentStatus ?? "None") as PaymentStatus,
+    invoice: order.invoiceAddress,
+    paymentHash: order.paymentHash,
+    amountRusd: breakdown.amountFormatted,
+    sellerFeeRusd: breakdown.feeFormatted,
+    netToSellerRusd: breakdown.netFormatted,
+    createdAt: order.createdAt,
+    expiresAt: order.expiresAt,
+    heldAt: order.heldAt ?? null,
+    settledAt: order.releasedAt ?? null,
+    cancelledAt: order.cancelledAt ?? null,
+    errorScenario,
+  };
+}
+
+function mapHandoff(handoff: ApiHandoff, order: ApiOrder | null): HandoffItem {
+  const meta = DESIGN_META[handoff.title];
+  return {
+    id: handoff.id,
+    title: handoff.title,
+    description: handoff.description,
+    priceRusd: calculateFeeBreakdown(handoff.price).amountFormatted,
+    meetupPlace: handoff.location,
+    meetupStartsAt: handoff.meetupStart,
+    meetupEndsAt: handoff.meetupEnd,
+    status: handoff.status,
+    sellerAlias: meta?.sellerAlias ?? `0x${handoff.sellerId.slice(-4)}`,
+    ...(meta?.imageUrl ? { imageUrl: meta.imageUrl } : {}),
+    createdAt: handoff.createdAt,
+    order: mapOrder(order),
+  };
+}
+
+export async function loadHandoffsApi(): Promise<HandoffItem[]> {
+  const list = await api<{ handoffs: ApiHandoff[] }>("/api/handoffs");
+  return Promise.all(
+    list.handoffs.map(async (handoff) => {
+      try {
+        const view = await api<{ handoff: ApiHandoff; order: ApiOrder | null }>(
+          `/api/handoffs/${encodeURIComponent(handoff.id)}`,
+        );
+        return mapHandoff(view.handoff, view.order);
+      } catch {
+        return mapHandoff(handoff, null);
+      }
+    }),
+  );
+}
+
+export async function createHandoffApi(input: {
+  title: string;
+  description: string;
+  priceRusd: string;
+  meetupPlace: string;
+  meetupStartsAt: string;
+  meetupEndsAt: string;
+}): Promise<HandoffItem> {
+  const handoff = await api<ApiHandoff>("/api/handoffs", {
+    method: "POST",
+    body: JSON.stringify({
+      title: input.title,
+      description: input.description,
+      price: input.priceRusd,
+      meetupStart: new Date(input.meetupStartsAt).toISOString(),
+      meetupEnd: new Date(input.meetupEndsAt).toISOString(),
+      location: input.meetupPlace,
+      sellerName: "Demo seller",
+    }),
+  });
+  return mapHandoff(handoff, null);
+}
+
+export async function createOrderApi(handoffId: string): Promise<EscrowOrder> {
+  const order = await api<ApiOrder>(`/api/handoffs/${encodeURIComponent(handoffId)}/orders`, {
+    method: "POST",
+    body: JSON.stringify({ buyerLabel: "Demo buyer" }),
+  });
+  return mapRequired(order);
+}
+
+export async function payOrderApi(orderId: string): Promise<EscrowOrder> {
+  return mapRequired(
+    await api<ApiOrder>(`/api/orders/${encodeURIComponent(orderId)}/pay`, { method: "POST" }),
+  );
+}
+
+export async function releaseOrderApi(orderId: string): Promise<EscrowOrder> {
+  return mapRequired(
+    await api<ApiOrder>(`/api/orders/${encodeURIComponent(orderId)}/release`, { method: "POST" }),
+  );
+}
+
+export async function cancelOrderApi(orderId: string): Promise<EscrowOrder> {
+  return mapRequired(
+    await api<ApiOrder>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, { method: "POST" }),
+  );
+}
+
+export async function syncOrderApi(orderId: string): Promise<EscrowOrder> {
+  return mapRequired(
+    await api<ApiOrder>(`/api/orders/${encodeURIComponent(orderId)}/sync`, { method: "POST" }),
+  );
+}
+
+function mapRequired(order: ApiOrder): EscrowOrder {
+  const mapped = mapOrder(order);
+  if (!mapped) throw new DesignApiError("BAD_RESPONSE", "Order was not returned.");
+  return mapped;
+}
+
+export function errorScenarioFor(error: unknown): ErrorScenario {
+  const code = error instanceof DesignApiError ? error.code : "NETWORK";
+  if (code === "INSUFFICIENT_LIQUIDITY") return "INSUFFICIENT_LIQUIDITY";
+  if (code === "INVOICE_EXPIRED") return "EXPIRED_WHILE_POLLING";
+  if (code === "PAYMENT_FAILED") return "EXPIRED_WHILE_POLLING";
+  return "RAIL_OFFLINE";
+}
