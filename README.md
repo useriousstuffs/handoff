@@ -1,30 +1,30 @@
 # Handoff
 
-**Escrow for in-person resale. Inspect first. Pay safe.**
+**Escrow and metered rental for in-person trades. Inspect first. Pay safe.**
 
-Handoff lets two strangers trade a physical item without prepaying and without trusting each
-other. The buyer locks funds in a Fiber **hold invoice**; the seller hands the item over at a
-public meetup; the buyer releases the funds — or cancels and gets them back. The money sits in a
-Fiber channel, is released by the buyer rather than a card chargeback, and the seller fee is 1%.
+Handoff lets two strangers exchange a physical item — or rent one by the unit — without
+prepaying and without trusting each other. The buyer's funds sit in a Fiber **hold invoice**
+and are released by the buyer after an in-person inspection, or returned by cancelling it.
+When someone would rather rent than buy, the same listing can be **metered**: the buyer
+authorises a number of units and the app pays per unit with invoice-free Fiber keysend
+payments, so nothing is locked up front and the seller is paid only for what ran.
 
-- **Status:** testnet prototype. Settlement and refund are verified end-to-end on **CKB testnet**
-  through the product's own HTTP API. The RUSD stablecoin rail is implemented but deferred while
-  the Stable++ faucet is broken (see [the RUSD note](docs/evidence/2026-12-04-rusd-blocked.md)).
-  There is no hosted deployment yet.
+- **Status:** testnet prototype. Both flows are verified end-to-end on **CKB testnet**
+  through the product's own HTTP API: escrow settle/refund, and a meter whose three keysend
+  ticks moved exactly the amount paid (2.46 CKB in the latest run). The RUSD stablecoin rail
+  is implemented but deferred while the Stable++ faucet is broken (see
+  [the RUSD note](docs/evidence/2026-12-04-rusd-blocked.md)). There is no hosted deployment.
 - **Network:** CKB testnet (Pudge) · Fiber Network Node v0.10.1
 - **Stack:** Next.js 16 · TypeScript · Tailwind 4 · JSON document store · no backend services
+- **Docs:** [project description](#project-description) · [API reference](docs/api.md) ·
+  [architecture](docs/architecture.md) · [evidence](docs/evidence)
 
 ---
 
 ## At a Glance
 
-**The problem.** Crypto-native sellers trade used hardware and collectibles in Telegram and Discord
-groups. Buyers won't prepay; sellers won't hand over first. Human middlemen take 2–5%, Escrow.com
-takes ~3% and days, and blind trust loses money on both sides. Many trades never happen.
-
-**The product.** A seller creates a link with an item, a price and a meetup window. The buyer locks
-the amount in a hold invoice, inspects the item in person, then releases or cancels. The seller can
-see "funds secured, not captured" before leaving home.
+The full story — both modes, the Fiber primitives behind them, and what is deliberately not
+built — is in [Project description](#project-description). This is the fast status view.
 
 **What is implemented**
 
@@ -82,21 +82,91 @@ Funds secured → Release** (or **Cancel and refund**).
 
 ---
 
-## Overview
+## Project description
 
-Handoff is an escrow flow built on Fiber hold invoices. It is not a marketplace: there is no chat,
-no shipping, no dispute arbitration and no listing feed beyond the demo data. It is one reusable
-escrow link plus an in-person inspection step.
+### What Handoff is
 
-**Who it is for.** People who already hold a stablecoin or CKB and meet in person to trade used
-hardware, cameras, phones or hardware wallets. The first audience is a single crypto-native
-community, not a broad consumer market.
+Handoff is a payment product for **in-person physical trades**, built on Fiber Network. It
+gives a private seller one reusable link that does two jobs:
 
-**Why a blockchain is needed.** The funds must be locked by a neutral mechanism that both sides can
-verify, and released only by the buyer's action. A hold invoice does exactly that: the payment is
-committed but not captured, the merchant can prove it is locked, and the buyer can cancel it until
-release. Fiber settles peer-to-peer, so the fee is small enough for a 1% seller fee to work on a
-small trade as well as a multi-thousand-unit camera.
+1. **Sell it now — escrow.** The buyer locks the asking price in a Fiber hold invoice; the
+   seller can prove the money exists before travelling; the buyer inspects the item and
+   releases, or cancels and gets the money back.
+2. **Rent it by the unit — meter.** The buyer authorises a number of units. The app pays the
+   seller one invoice-free Fiber payment per unit, stops at the authorised cap, and nothing
+   is deposited or refunded.
+
+Both modes share the same listing, the same in-person meetup, and the same Fiber channel
+between the buyer's node and the merchant's node. What changes is the payment primitive:
+a **hold invoice** for a sale, repeated **keysend** payments for a rental.
+
+### The problem
+
+Two strangers meeting to trade a used GPU, camera, phone or hardware wallet have exactly two
+bad options:
+
+- **Prepay** and hope the item is real, or **hand it over** and hope the payment is real.
+  Blind trust loses money on both sides, and many trades simply never happen.
+- **Use a middleman.** Escrow.com takes ~3% and days; human middlemen take 2–5%; marketplace
+  platforms add fees, accounts and shipping assumptions that do not fit a cash-style meetup.
+
+The same gap exists for rentals. A camera for a weekend, a desk for an afternoon, a GPU for
+a render: the owner wants to be paid for usage, the renter refuses to prepay in full, and
+neither side wants a deposit-plus-refund negotiation. Card rails solve this with holds and
+chargebacks; a peer-to-peer payment network needs the equivalent primitive.
+
+### Why Fiber, concretely
+
+Fiber is not used as a badge here; each mode maps to a specific mechanism:
+
+| Handoff behaviour | Fiber mechanism | Why it matters |
+|---|---|---|
+| Buyer locks the price, seller sees "funds secured" | `new_invoice` with `payment_hash` and no preimage → a **hold invoice** | The payment is committed but not captured. The seller can verify funds exist; the buyer keeps the cancel option until release. |
+| Buyer releases after inspection | `settle_invoice` with the stored preimage | Settlement happens inside the channel in seconds, with no on-chain transaction per trade. |
+| Buyer walks away / item is not as described | `cancel_invoice` | The held TLC is rejected and the payer's payment becomes `Failed`; the listing re-opens. |
+| Rental pays per unit with no deposit | `send_payment` with `keysend: true` + `target_pubkey` + `amount` | Invoice-free micro-payments: no preimage exchange per tick, no lock-up, no refund step. |
+| One deployment, one settlement asset | `DEMO_ASSET` sets CKB or RUSD; the invoice carries the UDT type script only when RUSD is configured | A Fiber payment is single-asset end to end, so the app refuses a listing priced in an asset the deployment has no channels for. |
+| Chain-agnostic correctness | Currency (`Fibb`/`Fibt`/`Fibd`) is derived from `node_info.chain_hash`, not hardcoded | Pointing the app at mainnet or devnet does not silently mint testnet invoices. |
+| Meter cannot drain the platform wallet | Channel `local_balance` read before a tick and used as a spend guard (25% cap) | The payer is a hosted node; the guard bounds what one session can move. |
+
+Real value moved on testnet during development: a 100 CKB channel between two local FNN
+nodes, escrow settlements and refunds, and meter ticks that changed the channel balances by
+exactly the amount paid.
+
+### Who it is for
+
+Crypto-native communities that already meet in person — local hardware-trading groups,
+photography clubs, maker spaces — where members hold CKB or a stablecoin and currently
+settle with cash or blind trust. The first audience is deliberately one community, not a
+broad marketplace: the product needs density of in-person meetups more than reach.
+
+The rental mode extends the same audience to people who own gear but will not sell it.
+
+### What is implemented today
+
+| Capability | State |
+|---|---|
+| Listing with 2–6 validated photos and a shareable link | Working |
+| Hold-invoice escrow: create, pay, observe `Received`, release, cancel, expire | Working on real testnet |
+| Meter: start, per-unit keysend ticks, server-side cap, stop, resume after reload | Working on real testnet |
+| One running meter per listing; idle meters closed after 30 minutes | Working |
+| Asset guard: a listing priced in another asset is refused before an invoice exists | Working |
+| Proof drawer: invoice, payment hash, statuses, channel effect | Working |
+| Seller payout to an external address | **Not built** (`payoutInvoice` is modelled, no API sets it) |
+| Browser wallet / non-custodial payer | **Not built**; the payer is a platform-hosted testnet node |
+| Public relay routing | **Not built**; payments need both nodes reachable |
+| Hosted deployment | **None**; run it locally |
+
+The escrow rail settles in **CKB** because the Stable++ RUSD faucet cannot fund a channel
+(its contract rejects even a 1 RUSD self-transfer). The RUSD code path exists and is
+config-switchable; the demo does not pretend to use it.
+
+### What Handoff is not
+
+It is not a marketplace (no feed beyond demo data, no chat, no shipping), not a dispute
+service (cancel is the buyer's exit; there is no arbitrator), and not a custodian in the
+"we hold your money" sense — funds sit in a Fiber channel controlled by the two nodes, with
+the caveat that today's payer is operated by the platform.
 
 ---
 
@@ -200,9 +270,10 @@ sequenceDiagram
   interface. No external database.
 - **Uploads** — seller photos are written to `DATA_DIR/uploads` and served by
   `GET /api/uploads/<name>`; only the references are stored on the handoff.
-- **Chain** — two FNN v0.10.1 nodes (merchant and payer) with a public channel. CKB funds the
+- **Chain** — two FNN v0.10.1 nodes (merchant and payer) joined by a funded channel. CKB funds the
   channel; balances update off-chain and settle on CKB only when the channel closes or a dispute
-  is enforced.
+  is enforced. The current channel ids and balances are listed under
+  [Blockchain Integration](#blockchain-integration).
 
 **Where settlement happens**
 
@@ -228,6 +299,52 @@ invoice can no longer be paid; if it raced into `Received`, the order becomes `H
 The hold-invoice preimage is the release secret. It is stored with the order, used by
 `settle_invoice`, and removed from every HTTP response by `handoff/lib/domain/order-view.ts`; a unit
 test pins that behaviour.
+
+### Meter flow (rent by the unit)
+
+The same listing can be rented instead of sold. There is no invoice and no deposit: the buyer
+authorises a number of units and each unit is one invoice-free Fiber payment.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor B as Buyer (renter)
+    participant App as Handoff (Next.js)
+    participant Pay as Fiber node (payer)
+    participant FNN as Fiber node (merchant)
+
+    B->>App: Start meter (units = 4)
+    App->>Pay: list_channels (pick a ready channel, check the 25% spend guard)
+    App-->>B: Session RUNNING, 0/4 units
+    loop each unit, at most one tick in flight
+        B->>App: POST /api/sessions/:id/tick
+        App->>Pay: send_payment(keysend, target_pubkey, amount)
+        Pay->>FNN: keysend TLC, no invoice
+        App->>Pay: get_payment until Success / Failed
+        App-->>B: unitsUsed, spent, remainingCap
+    end
+    B->>App: Stop meter
+    App-->>B: COMPLETED receipt (units used, amount moved)
+```
+
+What the server enforces, and why:
+
+- **Cap on money, not clicks.** `unitsUsed` counts `Success` and `Inflight` ticks; a `Failed` tick
+  is kept for audit but does not consume a unit. Reaching the cap completes the session.
+- **One tick at a time.** A second concurrent tick returns `409`; this is what stops a double click
+  or a second tab from paying twice for the same unit.
+- **Async settlement is reconciled.** A tick can return as `Inflight`; reads and `stop` re-check
+  `get_payment` and move it to `Success` (counting the amount) or `Failed`.
+- **Unknown dispatch is handled by balance.** FNN rejects keysend that carries a `payment_hash`, so
+  the node chooses it; if `send_payment` throws, the server compares the channel's outbound balance
+  before and after and records a pending tick when money actually left.
+- **Spend guard.** A session may authorise at most 25% of the channel's outbound balance, so one
+  session cannot drain the platform payer node.
+- **Lifecycle.** One running meter per listing, a closed listing cannot be metered, and a meter idle
+  for 30 minutes is treated as abandoned so a crashed client cannot block the listing.
+
+Ticks are irreversible — there is no invoice to cancel — which is why the cap and the concurrency
+guard live on the server. Full contract: [docs/api.md](docs/api.md#meter-sessions).
 
 ---
 
