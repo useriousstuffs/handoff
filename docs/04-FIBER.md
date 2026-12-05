@@ -35,7 +35,8 @@ Explorer: `https://explorer.nervos.org/aggron` · Dashboard: `https://dashboard.
   mainnet `0x92b197aa…d0e5`, testnet `0x10639e08…f9606`, anything else is dev
   (`lib/fiber/chain.ts`, mirroring `crates/fiber-lib/src/ckb/contracts.rs:176-185`).
 - **RUSD is a UDT**, identified by its **type script** (`udt_type_script`) on invoices, payments, and channels.
-- RUSD has **8 decimals**: `1 RUSD = 100_000_000` base units. Verified from the Stable++
+- RUSD has **8 decimals**: `1 RUSD = 100_000_000` base units. Confirmed by the Fiber stablecoin guide
+  ("This Testnet RUSD has 8 display decimals … 100000000 = 1 RUSD") and by the Stable++
   faucet cell: `55,206,000,000,000` base units decodes to `552,060.00000000` RUSD.
 - RPC amounts are **u128 hex strings** (`0x…`): `1 RUSD = 0x5f5e100`, `20 RUSD = 0x77359400`.
 - CKB also has 8 decimals (shannons: `1 CKB = 100_000_000`). Verified on-chain: the 500 CKB

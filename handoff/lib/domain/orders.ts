@@ -32,6 +32,7 @@ import { newId } from "@/lib/utils/ids";
 import { logger } from "@/lib/utils/logger";
 import { isPast, isoAfterSeconds } from "@/lib/utils/time";
 import { transition } from "./state-machine";
+import { sellerFee } from "./fees";
 
 const PAYMENT_WINDOW_SECONDS = 900;
 const HOLD_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -64,7 +65,7 @@ export async function createOrder(handoffId: string, buyerLabel: string): Promis
   const amount = parseUnits(handoff.price, asset.decimals);
   if (amount <= 0n) throw new AppError("VALIDATION_ERROR", "Price must be greater than zero", 400);
 
-  const fee = (amount * BigInt(env.feeBps)) / 10_000n;
+  const fee = sellerFee(amount, env.feeBps);
   const preimage = randomPreimage();
   const paymentHash = sha256Hex(preimage);
 

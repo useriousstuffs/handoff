@@ -32,7 +32,7 @@ see "funds secured, not captured" before leaving home.
 |---|---|
 | Hold invoice created by the product | Implemented — real, on CKB testnet |
 | Buyer payment locks funds (`Received` / `Inflight`) | Implemented |
-| Release settles on-chain (`Paid` / `Success`) | Implemented |
+| Release settles the hold in the channel (`Paid` / `Success`) | Implemented |
 | Cancel refunds the buyer (`Cancelled` / `Failed`) | Implemented |
 | Order state machine, listing UI, proof drawer, state matrix | Implemented |
 | Responsive layout and accessibility | Verified (8 widths, contrast, focus, targets) |
@@ -55,7 +55,7 @@ npm run dev           # terminal 2 — http://localhost:3000
 Then use **Seller desk → create a listing → Preview as buyer → Lock → Pay with demo wallet →
 Funds secured → Release** (or **Cancel and refund**).
 
-**On-chain evidence**
+**Testnet evidence**
 
 - Settle: payment `0x7e37f674174731b0f68cfb8bee8d799d6dadcfde460eb039cacf67f52f4e3fbb` —
   invoice `Paid`, payment `Success`
@@ -105,7 +105,7 @@ release. Fiber settles peer-to-peer, so the fee is small enough for a 1% seller 
 | Pay the hold | Taps "Pay with demo wallet" | The platform payer node calls `send_payment`; the merchant node observes `invoice = Received`; order becomes `HELD` | Implemented |
 | Funds-secured proof | Opens the receipt and the Fiber panel | Shows invoice and payment status, the payment hash and the encoded invoice; the preimage stays on the server | Implemented |
 | In-person hand-off | Shows the table pass and inspects the item | No chain action; the seller sees "funds secured, not captured" | Implemented |
-| Release | Confirms "Release … to seller" | `settle_invoice` reveals the preimage; invoice `Paid`, payment `Success`; the channel balance moves on-chain | Implemented |
+| Release | Confirms "Release … to seller" | `settle_invoice` reveals the preimage; invoice `Paid`, payment `Success`; channel balances update, and CKB is only touched when the channel closes or a dispute is enforced | Implemented |
 | Cancel / refund | Taps "Cancel and refund" | `cancel_invoice` rejects the held payment; invoice `Cancelled`, payment `Failed`; the listing re-opens | Implemented |
 | Expiry | Does nothing | An unpaid invoice expires; the order becomes `EXPIRED` and the listing re-opens. If the invoice races into `Received`, the order becomes `HELD` instead | Implemented |
 | State matrix | Visits `/matrix` | Documents every order, invoice and payment state with its recovery path | Implemented |
@@ -165,7 +165,7 @@ sequenceDiagram
     alt Happy path
         B->>App: Release
         App->>FNN: settle_invoice(payment_hash, preimage)
-        FNN->>CKB: channel balance updated on-chain
+        Note over FNN,CKB: Balances update off-chain; CKB on close or dispute
         FNN-->>App: Paid (payment Success)
         App-->>S: SOLD, released receipt
     else Deal falls through
@@ -188,8 +188,16 @@ sequenceDiagram
   interface. No external database.
 - **Uploads** — seller photos are written to `DATA_DIR/uploads` and served by
   `GET /api/uploads/<name>`; only the references are stored on the handoff.
-- **Chain** — two FNN v0.10.1 nodes (merchant and payer) with a public channel; CKB testnet settles
-  channel state.
+- **Chain** — two FNN v0.10.1 nodes (merchant and payer) with a public channel. CKB funds the
+  channel; balances update off-chain and settle on CKB only when the channel closes or a dispute
+  is enforced.
+
+**Where settlement happens**
+
+`settle_invoice` and `cancel_invoice` update the channel state between the two nodes. No CKB
+transaction is created per payment; CKB is used to open the channel, to settle balances when the
+channel closes, and to enforce disputes. Source:
+[How Fiber Network Works](https://www.fiber.world/docs/how-it-works).
 
 **State machine enforced by the server**
 
@@ -223,7 +231,7 @@ test pins that behaviour.
 | Backend | Next.js route handlers on the Node runtime | REST API consumed by the UI |
 | Domain | Plain TypeScript services and an explicit state machine | Escrow rules and invariants |
 | Storage | JSON document behind a repository interface | Listings, orders, events |
-| Blockchain | CKB testnet (Pudge) | Channel funding and settlement |
+| Blockchain | CKB testnet (Pudge) | Channel funding, close and dispute enforcement |
 | Payments | Fiber Network Node v0.10.1 over JSON-RPC | Hold invoices, transfers, settlement |
 | Tooling | ESLint 10, Vitest 3, tsx, Next build | Lint, unit tests, scripts, production build |
 
@@ -411,7 +419,7 @@ Network, contracts, addresses and wallet requirements are documented in detail i
 
 | Suite | Command | Scope |
 |---|---|---|
-| Typecheck, lint, unit tests | `npm run check` | TypeScript, ESLint, 51 Vitest tests |
+| Typecheck, lint, unit tests | `npm run check` | TypeScript, ESLint, 55 Vitest tests |
 | Unit tests only | `npm test` | Amount parsing and formatting, order state machine, chain-to-currency mapping, Fiber error mapping, preimage redaction |
 | Coverage | `npm run test:coverage` | Vitest coverage report |
 | Mock end-to-end | `npm run verify` | create, pay, HELD, release; cancel; expiry, against the mock node |

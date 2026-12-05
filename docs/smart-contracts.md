@@ -92,6 +92,9 @@ fact that `cancel_invoice` works after `Received` although a stale source commen
 These are Fiber payment hashes, not CKB transaction hashes. Settlement is visible as a channel
 balance change; the recorded amounts are in the evidence documents.
 
+Settling or cancelling a hold invoice updates the channel off-chain. A CKB transaction is created
+only when a channel is opened, closed or disputed.
+
 ## Wallet requirements
 
 - **Demo:** none. The payer is a platform-hosted testnet node; the UI labels it

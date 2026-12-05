@@ -10,7 +10,7 @@ testnet flow, not the mock.
 | 0:00–0:15 | Title and a GPU listing in a chat | "A $600 GPU. The buyer won't prepay. The seller won't hand it over. This trade doesn't happen." | Listing screenshot (redacted) |
 | 0:15–0:45 | The two failure modes: prepay scam, fake payment receipt | "Escrow.com takes about 3% and days. A middleman takes 2–5%. So people risk it, or walk away." | Fee comparison |
 | 0:45–1:05 | Seller creates a Handoff link | "The seller creates a link: item, price, meetup window." | Seller desk, real form |
-| 1:05–1:35 | Buyer opens the link and taps Lock | "The buyer locks funds in a Fiber hold invoice. On testnet we settle in CKB because the Stable++ RUSD faucet is being fixed. The seller sees funds secured, not captured." | Invoice `Received`, payment `Inflight` |
+| 1:05–1:35 | Buyer opens the link and taps Lock | "The buyer locks funds in a Fiber hold invoice. On testnet the asset is CKB because the Stable++ RUSD faucet is being fixed. The seller sees funds secured, not captured." | Invoice `Received`, payment `Inflight` |
 | 1:35–2:05 | Meetup, inspection, buyer taps Release | "They meet. The buyer inspects. One tap releases." | `settle_invoice`; invoice `Paid`; payment `Success`; balances move |
 | 2:05–2:35 | Second trade: item not as described, then Cancel | "Not as described? One tap returns the funds." | `cancel_invoice`; invoice `Cancelled` |
 | 2:35–3:00 | Evidence and roadmap | "One percent, seconds, crypto-native. Starting with one community." | Numbers, roadmap, contact |

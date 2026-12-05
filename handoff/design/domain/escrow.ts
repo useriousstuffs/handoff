@@ -116,9 +116,9 @@ export function formatUnitsToRusd(units: bigint): string {
 }
 
 /**
- * Computes exact 1% seller fee with 8-decimal precision (RUSD).
- * Note: For micro-trades (e.g., 0.00000001 RUSD), integer floor yields 0 fee
- * or minimum 0.01% fractions on Fiber; we show exact 8-decimal rounding.
+ * Computes the seller fee in base units, rounded half-up to the nearest unit.
+ * The backend applies the same rounding (`lib/domain/fees.ts`), so the receipt
+ * and the stored order always agree.
  */
 export function calculateFeeBreakdown(priceInput: string): FeeBreakdown {
   const units = parseRusdToUnits(priceInput);

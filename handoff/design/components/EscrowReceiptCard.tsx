@@ -422,7 +422,7 @@ export function EscrowReceiptCard({
                 </span>
               ) : handoff.order?.status === 'RELEASED' ? (
                 <span>
-                  Settlement complete. {breakdown.netFormatted} RUSD was released to your payout address.
+                  Settlement complete. {breakdown.netFormatted} RUSD was released to the seller.
                 </span>
               ) : (
                 <span>

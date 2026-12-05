@@ -303,10 +303,10 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
           </div>
           <div className="rounded-[18px] bg-white p-5 shadow-[0_2px_10px_rgba(0,0,0,0.05)]">
             <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#181818] tabular-nums">
-              &lt; 3 sec
+              Off-chain
             </div>
             <div className="text-xs text-[#525252] mt-1">
-              Hold settlement finality
+              Balances update in the channel
             </div>
           </div>
           <div className="rounded-[18px] bg-white p-5 shadow-[0_2px_10px_rgba(0,0,0,0.05)]">

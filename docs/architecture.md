@@ -71,7 +71,8 @@ flowchart TB
    `get_payment` on the payer node (the merchant has no sender session). `invoice = Received`
    moves the order to `HELD`.
 6. **Release** — `POST /api/orders/:id/release` calls `settle_invoice` with the stored preimage,
-   polls until the invoice reports `Paid`, then persists `RELEASED`.
+   polls until the invoice reports `Paid`, then persists `RELEASED`. The balance change happens in
+   the channel; no CKB transaction is created for the payment.
 7. **Cancel** — `POST /api/orders/:id/cancel` calls `cancel_invoice`; the held TLC is rejected and
    the payer's payment becomes `Failed`.
 8. **Expiry** — when the payment window passes, the server cancels the invoice and re-reads it.
@@ -97,8 +98,9 @@ Invariants enforced in code and tests:
 ## Blockchain interaction
 
 Fiber owns the on-chain logic. The app calls JSON-RPC methods and reads their status; it never
-builds or signs a CKB transaction. Channel funding, commitment and settlement scripts are part of
-the Fiber protocol (`fiber-scripts`), not this repository. See
+builds or signs a CKB transaction. Channel funding, commitment and close/dispute scripts are part
+of the Fiber protocol (`fiber-scripts`), not this repository. Payments and settlements are
+off-chain; CKB is used to open a channel, close it, or enforce a dispute.
 [smart-contracts.md](smart-contracts.md) for the exact network, hashes and what is deliberately
 absent.
 
