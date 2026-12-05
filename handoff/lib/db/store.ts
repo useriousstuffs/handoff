@@ -35,6 +35,13 @@ export class JsonStore {
       };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyDb();
+      if (error instanceof SyntaxError) {
+        // A corrupt data file is an operator problem, not a client error. Say so
+        // explicitly instead of letting a bare SyntaxError surface as bad input.
+        throw new Error(
+          `Data file is not valid JSON (${this.filePath}). Fix or remove it before retrying.`,
+        );
+      }
       throw error;
     }
   }

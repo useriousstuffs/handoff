@@ -96,7 +96,15 @@ export function toAppError(error: unknown): AppError {
   }
 
   if (error instanceof Error && error.name === "SyntaxError") {
-    return new AppError("VALIDATION_ERROR", "Request body must be valid JSON", 400);
+    // Deliberately not reported as "request body must be valid JSON": every route
+    // parses bodies through `parseJsonBody`, which raises its own precise error.
+    // A bare SyntaxError therefore comes from elsewhere (a corrupted JSON data file,
+    // for example), and labelling it as bad client input hides real storage faults.
+    logger.error("app.syntax_error", {
+      message: error.message,
+      stack: error.stack,
+    });
+    return new AppError("INTERNAL_ERROR", "Something went wrong.", 500);
   }
 
   logger.error("app.unhandled", {

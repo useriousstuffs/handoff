@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FiberRpcError } from "@/lib/fiber/rpc";
-import { isInvoiceMissing, isPaymentSessionMissing, toAppError } from "@/lib/http/errors";
+import {
+  isInvoiceMissing,
+  isPaymentSessionMissing,
+  toAppError,
+} from "@/lib/http/errors";
 
 function rpcError(message: string): FiberRpcError {
   return new FiberRpcError("test", -32000, message);
@@ -56,6 +60,16 @@ describe("toAppError — Fiber RPC mapping", () => {
 
   it("maps expiry", () => {
     expect(toAppError(rpcError("invoice expired")).code).toBe("INVOICE_EXPIRED");
+  });
+
+  it("does not report an internal SyntaxError as bad client input", () => {
+    // A corrupt JSON data file raises SyntaxError, which used to surface as
+    // "Request body must be valid JSON" and hid the real fault.
+    const error = new SyntaxError("Unexpected token \uFEFF in JSON at position 0");
+    const mapped = toAppError(error);
+    expect(mapped.code).toBe("INTERNAL_ERROR");
+    expect(mapped.httpStatus).toBe(500);
+    expect(mapped.message).not.toMatch(/request body/i);
   });
 });
 
