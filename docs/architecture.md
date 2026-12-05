@@ -48,27 +48,33 @@ flowchart TB
 | Domain | Order lifecycle, HELD/expiry/release/cancel rules, fee math, status projection | `handoff/lib/domain` |
 | Fiber adapter | Typed JSON-RPC client, chain→currency mapping, amount helpers | `handoff/lib/fiber` |
 | Repository | Read/write the JSON document atomically (temp file + rename) | `handoff/lib/db` |
+| Uploads | Validate, store and serve listing photos | `handoff/lib/domain/uploads.ts`, `handoff/app/api/uploads` |
 | HTTP layer | Zod schemas, `AppError` mapping, one JSON envelope | `handoff/lib/http` |
 
 ## Data flow
 
-1. **Create listing** — `POST /api/handoffs` validates with Zod, stores a handoff, returns the id.
-2. **Create order** — `POST /api/handoffs/:id/orders`:
+1. **Upload photos** — `POST /api/uploads` accepts multipart images (JPEG/PNG/WebP, 5 MB each,
+   max 6), sniffs the magic bytes, stores them under `DATA_DIR/uploads/<uuid>.<ext>` and returns
+   `/api/uploads/<name>` references. `GET /api/uploads/<name>` serves them with a strict filename
+   pattern, so traversal is rejected.
+2. **Create listing** — `POST /api/handoffs` validates with Zod (2-6 photo references required),
+   stores a handoff, returns the id.
+3. **Create order** — `POST /api/handoffs/:id/orders`:
    - reads the configured asset (CKB or RUSD), parses the price to integer base units;
    - generates a 32-byte **preimage** and `sha256(preimage)` as the payment hash;
    - calls Fiber `new_invoice` with `payment_hash` (this is what makes it a *hold* invoice),
      `expiry = 900 s`, `final_expiry_delta = 86_400_000 ms`;
    - stores the order with the preimage **server-side only**.
-3. **Pay** — `POST /api/orders/:id/pay` makes the payer node call `send_payment` with an explicit
+4. **Pay** — `POST /api/orders/:id/pay` makes the payer node call `send_payment` with an explicit
    `max_fee_amount` (1% of the amount) and `timeout`.
-4. **Observe** — `POST /api/orders/:id/sync` reads `get_invoice` on the merchant node and
+5. **Observe** — `POST /api/orders/:id/sync` reads `get_invoice` on the merchant node and
    `get_payment` on the payer node (the merchant has no sender session). `invoice = Received`
    moves the order to `HELD`.
-5. **Release** — `POST /api/orders/:id/release` calls `settle_invoice` with the stored preimage,
+6. **Release** — `POST /api/orders/:id/release` calls `settle_invoice` with the stored preimage,
    polls until the invoice reports `Paid`, then persists `RELEASED`.
-6. **Cancel** — `POST /api/orders/:id/cancel` calls `cancel_invoice`; the held TLC is rejected and
+7. **Cancel** — `POST /api/orders/:id/cancel` calls `cancel_invoice`; the held TLC is rejected and
    the payer's payment becomes `Failed`.
-7. **Expiry** — when the payment window passes, the server cancels the invoice and re-reads it.
+8. **Expiry** — when the payment window passes, the server cancels the invoice and re-reads it.
    If the invoice is still payable the order is **not** marked `EXPIRED`; if it raced into
    `Received` the order becomes `HELD`.
 
@@ -113,7 +119,8 @@ absent.
 
 ## Known constraints
 
-- The JSON store is single-process and not durable across redeploys.
+- The JSON store and the uploaded photos are single-process files under `DATA_DIR`; both are lost
+  on redeploy unless the directory is a persistent volume.
 - The demo payer is a node-side wallet, not a user wallet; a public deployment should set
   `DEMO_PAYER=false`.
 - Routing currently relies on a direct channel; public relays need a publicly reachable node.

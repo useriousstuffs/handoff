@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { parseUnits } from "@/lib/fiber/amounts";
+import {
+  MAX_HANDOFF_IMAGES,
+  MIN_HANDOFF_IMAGES,
+  UPLOAD_URL_PREFIX,
+} from "@/lib/domain/uploads";
 import { AppError } from "./errors";
 
 const priceSchema = z
@@ -14,6 +19,15 @@ const priceSchema = z
     }
   }, "Amount must be greater than zero");
 
+const listingPhotoSchema = z
+  .string()
+  .refine(
+    (value) =>
+      value.startsWith(UPLOAD_URL_PREFIX) &&
+      /^[a-z0-9-]+\.(jpg|png|webp)$/.test(value.slice(UPLOAD_URL_PREFIX.length)),
+    "Photo must be an uploaded image",
+  );
+
 export const createHandoffSchema = z
   .object({
     title: z.string().trim().min(3).max(120),
@@ -22,6 +36,10 @@ export const createHandoffSchema = z
     meetupStart: z.string().datetime(),
     meetupEnd: z.string().datetime(),
     location: z.string().trim().min(3).max(140),
+    images: z
+      .array(listingPhotoSchema)
+      .min(MIN_HANDOFF_IMAGES, `Add at least ${MIN_HANDOFF_IMAGES} photos`)
+      .max(MAX_HANDOFF_IMAGES, `Add at most ${MAX_HANDOFF_IMAGES} photos`),
     sellerName: z.string().trim().min(1).max(60).optional(),
   })
   .superRefine((value, ctx) => {

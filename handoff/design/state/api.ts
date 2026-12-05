@@ -20,6 +20,7 @@ type ApiHandoff = {
   description: string;
   price: string;
   asset: "CKB" | "RUSD";
+  images?: string[];
   meetupStart: string;
   meetupEnd: string;
   location: string;
@@ -131,6 +132,11 @@ function mapOrder(order: ApiOrder | null): EscrowOrder | null {
 
 function mapHandoff(handoff: ApiHandoff, order: ApiOrder | null): HandoffItem {
   const meta = DESIGN_META[handoff.title];
+  const images = handoff.images?.length
+    ? handoff.images
+    : meta?.imageUrl
+      ? [meta.imageUrl]
+      : [];
   return {
     id: handoff.id,
     title: handoff.title,
@@ -141,7 +147,7 @@ function mapHandoff(handoff: ApiHandoff, order: ApiOrder | null): HandoffItem {
     meetupEndsAt: handoff.meetupEnd,
     status: handoff.status,
     sellerAlias: meta?.sellerAlias ?? `0x${handoff.sellerId.slice(-4)}`,
-    ...(meta?.imageUrl ? { imageUrl: meta.imageUrl } : {}),
+    ...(images.length > 0 ? { imageUrl: images[0], images } : {}),
     createdAt: handoff.createdAt,
     order: mapOrder(order),
   };
@@ -163,6 +169,30 @@ export async function loadHandoffsApi(): Promise<HandoffItem[]> {
   );
 }
 
+export async function uploadListingPhotos(files: File[]): Promise<string[]> {
+  if (files.length === 0) return [];
+  const form = new FormData();
+  for (const file of files) form.append("files", file);
+
+  let response: Response;
+  try {
+    response = await fetch("/api/uploads", { method: "POST", body: form });
+  } catch {
+    throw new DesignApiError("NETWORK", "Could not upload the photos. Check your connection.");
+  }
+
+  let payload: ApiEnvelope<{ images: string[] }>;
+  try {
+    payload = (await response.json()) as ApiEnvelope<{ images: string[] }>;
+  } catch {
+    throw new DesignApiError("BAD_RESPONSE", "The upload service returned an unreadable response.");
+  }
+  if (!payload.ok) {
+    throw new DesignApiError(payload.error.code, payload.error.message);
+  }
+  return payload.data.images;
+}
+
 export async function createHandoffApi(input: {
   title: string;
   description: string;
@@ -170,6 +200,7 @@ export async function createHandoffApi(input: {
   meetupPlace: string;
   meetupStartsAt: string;
   meetupEndsAt: string;
+  images: string[];
 }): Promise<HandoffItem> {
   const handoff = await api<ApiHandoff>("/api/handoffs", {
     method: "POST",
@@ -180,6 +211,7 @@ export async function createHandoffApi(input: {
       meetupStart: new Date(input.meetupStartsAt).toISOString(),
       meetupEnd: new Date(input.meetupEndsAt).toISOString(),
       location: input.meetupPlace,
+      images: input.images,
       sellerName: "Demo seller",
     }),
   });

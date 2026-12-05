@@ -1,11 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Camera,
   CheckCircle2,
   ExternalLink,
   MapPin,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import {
   HandoffItem,
@@ -14,6 +16,7 @@ import {
   validateHandoffDraft,
 } from '../domain/escrow';
 import { useHandoffStore } from '../state/HandoffStore';
+import { uploadListingPhotos } from '../state/api';
 import { CopyableField } from '../components/CopyableField';
 import { HandoffCard } from '../components/HandoffCard';
 import { EmptyReceiptIllustration } from '../components/SealMark';
@@ -35,6 +38,12 @@ function defaultEndLocal(): string {
 }
 
 const PRICE_PRESETS = ['5', '100', '500', '1250'];
+const MIN_PHOTOS = 2;
+const MAX_PHOTOS = 6;
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const ACCEPTED_PHOTOS = ['image/jpeg', 'image/png', 'image/webp'];
+
+type PhotoDraft = { file: File; url: string };
 
 export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
   const { handoffs, createHandoff } = useHandoffStore();
@@ -45,6 +54,9 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
   const [meetupStartsAt, setMeetupStartsAt] = useState(defaultStartLocal);
   const [meetupEndsAt, setMeetupEndsAt] = useState(defaultEndLocal);
   const [description, setDescription] = useState('');
+  const [photos, setPhotos] = useState<PhotoDraft[]>([]);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [submittedAttempt, setSubmittedAttempt] = useState(false);
   const [createdItem, setCreatedItem] = useState<HandoffItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -65,15 +77,64 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
 
   const breakdown = useMemo(() => calculateFeeBreakdown(priceRusd), [priceRusd]);
 
+  // Release object URLs when the selection changes or the page unmounts.
+  useEffect(() => {
+    return () => {
+      photos.forEach((photo) => URL.revokeObjectURL(photo.url));
+    };
+  }, [photos]);
+
+  const addPhotos = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const errors: string[] = [];
+    const accepted: PhotoDraft[] = [];
+
+    for (const file of Array.from(files)) {
+      if (!ACCEPTED_PHOTOS.includes(file.type)) {
+        errors.push(`${file.name}: use JPEG, PNG or WebP.`);
+        continue;
+      }
+      if (file.size > MAX_PHOTO_BYTES) {
+        errors.push(`${file.name}: larger than 5 MB.`);
+        continue;
+      }
+      accepted.push({ file, url: URL.createObjectURL(file) });
+    }
+
+    const room = Math.max(0, MAX_PHOTOS - photos.length);
+    if (accepted.length > room) {
+      errors.push(`You can add up to ${MAX_PHOTOS} photos.`);
+    }
+    const next = accepted.slice(0, room);
+    if (next.length > 0) setPhotos((prev) => [...prev, ...next]);
+    setPhotoError(errors.length > 0 ? (errors[0] ?? null) : null);
+    if (photoInputRef.current) photoInputRef.current.value = '';
+  };
+
+  const removePhoto = (url: string) => {
+    setPhotos((prev) => {
+      const target = prev.find((photo) => photo.url === url);
+      if (target) URL.revokeObjectURL(target.url);
+      return prev.filter((photo) => photo.url !== url);
+    });
+    setPhotoError(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmittedAttempt(true);
     if (!validation.valid || submitting) {
       return;
     }
+    if (photos.length < MIN_PHOTOS) {
+      setPhotoError(`Add at least ${MIN_PHOTOS} photos of the item.`);
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
+    setPhotoError(null);
     try {
+      const images = await uploadListingPhotos(photos.map((photo) => photo.file));
       const created = await createHandoff({
         title,
         description,
@@ -81,7 +142,10 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
         meetupPlace,
         meetupStartsAt,
         meetupEndsAt,
+        images,
       });
+      photos.forEach((photo) => URL.revokeObjectURL(photo.url));
+      setPhotos([]);
       setCreatedItem(created);
       setTitle('');
       setPriceRusd('');
@@ -398,6 +462,79 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                 {submittedAttempt && validation.errors.description && (
                   <p className="text-xs font-semibold text-[#B91C1C]" role="alert">
                     {validation.errors.description}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="sell-photos"
+                    className="block text-sm font-bold text-[#181818]"
+                  >
+                    Item photos
+                  </label>
+                  <span
+                    className={`font-mono text-xs tabular-nums ${
+                      photos.length < MIN_PHOTOS ? 'text-[#B91C1C]' : 'text-[#525252]'
+                    }`}
+                  >
+                    {photos.length}/{MAX_PHOTOS} · min {MIN_PHOTOS}
+                  </span>
+                </div>
+
+                <div className="rounded-[12px] border border-dashed border-[#CCCCCC] bg-[#FAFAFA] p-3.5 space-y-3">
+                  {photos.length > 0 && (
+                    <ul className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                      {photos.map((photo) => (
+                        <li key={photo.url} className="relative">
+                          <img
+                            src={photo.url}
+                            alt="Selected item photo"
+                            className="h-20 w-full rounded-[8px] border border-[#E2E2E2] object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removePhoto(photo.url)}
+                            aria-label="Remove photo"
+                            className="absolute -right-1.5 -top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#181818] bg-white text-[#181818] hover:bg-[#F0F0F0] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#9E3300]"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => photoInputRef.current?.click()}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-[10px] border border-[#181818] bg-white px-3.5 py-2 text-xs font-bold text-[#181818] hover:bg-[#F0F0F0] transition-colors focus-visible:outline-2 focus-visible:outline-[#9E3300]"
+                    >
+                      <Camera className="h-4 w-4" aria-hidden="true" />
+                      {photos.length > 0 ? 'Add more photos' : 'Choose photos'}
+                    </button>
+                    <span className="text-xs text-[#525252]">
+                      At least {MIN_PHOTOS} photos · JPEG, PNG or WebP · up to 5 MB each
+                    </span>
+                  </div>
+
+                  <input
+                    ref={photoInputRef}
+                    id="sell-photos"
+                    type="file"
+                    multiple
+                    tabIndex={-1}
+                    accept={ACCEPTED_PHOTOS.join(',')}
+                    onChange={(e) => addPhotos(e.target.files)}
+                    className="sr-only"
+                  />
+                </div>
+
+                {(photoError || (submittedAttempt && photos.length < MIN_PHOTOS)) && (
+                  <p className="text-xs font-semibold text-[#B91C1C]" role="alert">
+                    {photoError ?? `Add at least ${MIN_PHOTOS} photos of the item.`}
                   </p>
                 )}
               </div>

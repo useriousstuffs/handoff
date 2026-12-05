@@ -10,6 +10,7 @@ export type CreateHandoffInput = {
   meetupStart: string;
   meetupEnd: string;
   location: string;
+  images?: string[];
   sellerName?: string | undefined;
 };
 
@@ -25,6 +26,7 @@ export async function createHandoff(input: CreateHandoffInput): Promise<Handoff>
     description: input.description,
     price: input.price,
     asset: getEnv().demoAsset,
+    ...(input.images && input.images.length > 0 ? { images: input.images } : {}),
     meetupStart: input.meetupStart,
     meetupEnd: input.meetupEnd,
     location: input.location,

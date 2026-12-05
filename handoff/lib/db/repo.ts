@@ -62,6 +62,7 @@ export type CreateHandoffRecord = {
   description: string;
   price: string;
   asset: Handoff["asset"];
+  images?: string[];
   meetupStart: string;
   meetupEnd: string;
   location: string;
@@ -87,6 +88,7 @@ export async function createHandoff(input: CreateHandoffRecord): Promise<Handoff
       description: input.description,
       price: input.price,
       asset: input.asset,
+      ...(input.images && input.images.length > 0 ? { images: input.images } : {}),
       meetupStart: input.meetupStart,
       meetupEnd: input.meetupEnd,
       location: input.location,

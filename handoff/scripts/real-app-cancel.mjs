@@ -66,6 +66,24 @@ const stamp = new Date().toISOString().slice(11, 19);
 const start = new Date(Date.now() + 60 * 60 * 1000);
 const end = new Date(start.getTime() + 60 * 60 * 1000);
 
+const PHOTO_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+async function uploadPhotos(count = 2) {
+  const form = new FormData();
+  for (let i = 0; i < count; i++) {
+    form.append("files", new File([PHOTO_PNG], `photo-${i + 1}.png`, { type: "image/png" }));
+  }
+  const response = await fetch(`${APP}/api/uploads`, { method: "POST", body: form });
+  const payload = await response.json();
+  if (!payload.ok) throw new Error(`/api/uploads: ${payload.error?.message ?? "upload failed"}`);
+  return payload.data.images;
+}
+
+const images = await uploadPhotos();
+
 const handoff = await http("/api/handoffs", {
   method: "POST",
   body: JSON.stringify({
@@ -75,6 +93,7 @@ const handoff = await http("/api/handoffs", {
     meetupStart: start.toISOString(),
     meetupEnd: end.toISOString(),
     location: "Berlin · Hermannplatz",
+    images,
     sellerName: "Cancel-path seller",
   }),
 });

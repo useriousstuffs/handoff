@@ -35,6 +35,7 @@ interface HandoffContextValue {
     meetupPlace: string;
     meetupStartsAt: string;
     meetupEndsAt: string;
+    images: string[];
   }) => Promise<HandoffItem>;
   lockFunds: (handoffId: string) => Promise<void>;
   payWithDemoWallet: (handoffId: string) => Promise<void>;
@@ -192,6 +193,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
       meetupPlace: string;
       meetupStartsAt: string;
       meetupEndsAt: string;
+      images: string[];
     }): Promise<HandoffItem> => {
       const item = await createHandoffApi(input);
       setState((prev) => ({ ...prev, handoffs: [item, ...prev.handoffs] }));

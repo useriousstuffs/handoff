@@ -65,6 +65,7 @@ export interface HandoffItem {
   status: HandoffStatus;
   sellerAlias: string;
   imageUrl?: string;
+  images?: string[];
   createdAt: string;
   order: EscrowOrder | null;
 }

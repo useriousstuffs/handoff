@@ -50,5 +50,6 @@ transitions, channel state, the RUSD blocker, the protocol review, UI audits and
 - [2026-12-04-code-review.md](evidence/2026-12-04-code-review.md) — protocol assumptions vs v0.10.1 source
 - [2026-12-04-responsive-audit.md](evidence/2026-12-04-responsive-audit.md) — layout, flows, accessibility
 - [2026-12-04-studio-redesign.md](evidence/2026-12-04-studio-redesign.md) — design import and contrast pass
+- [2026-12-04-listing-photos.md](evidence/2026-12-04-listing-photos.md) — photo upload rules and verification
 - [2026-12-04-rusd-blocked.md](evidence/2026-12-04-rusd-blocked.md) — why RUSD is deferred
 - [2026-12-03-mock-e2e.md](evidence/2026-12-03-mock-e2e.md) — mock-loop verification

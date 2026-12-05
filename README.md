@@ -99,7 +99,8 @@ release. Fiber settles peer-to-peer, so the fee is small enough for a 1% seller 
 
 | Feature | What the user does | What happens | Status |
 |---|---|---|---|
-| Seller listing | Fills item, price, meetup window, place, inspection notes | `POST /api/handoffs` validates with Zod and stores the listing; a shareable link is generated | Implemented |
+| Seller listing | Fills item, price, meetup window, place, inspection notes, and picks 2-6 photos | `POST /api/handoffs` validates with Zod and stores the listing plus photo references; a shareable link is generated | Implemented |
+| Listing photos | Chooses 2-6 images (JPEG, PNG or WebP, 5 MB each) | Files go to `POST /api/uploads` and are stored in `DATA_DIR/uploads`; creation is rejected with fewer than 2 | Implemented |
 | Buyer checkout | Opens the link and taps Lock | Server creates a Fiber hold invoice (`payment_hash`, 24 h hold window, 15 min payment window); order becomes `AWAITING_PAYMENT` | Implemented |
 | Pay the hold | Taps "Pay with demo wallet" | The platform payer node calls `send_payment`; the merchant node observes `invoice = Received`; order becomes `HELD` | Implemented |
 | Funds-secured proof | Opens the receipt and the Fiber panel | Shows invoice and payment status, the payment hash and the encoded invoice; the preimage stays on the server | Implemented |
@@ -148,7 +149,9 @@ sequenceDiagram
     participant Pay as Fiber node (payer)
     participant CKB as CKB testnet
 
-    S->>App: Create listing (item, price, meetup window)
+    S->>App: Upload 2-6 photos (POST /api/uploads)
+    App-->>S: Photo URLs
+    S->>App: Create listing (item, price, meetup window, photos)
     App-->>B: Shareable /h/:id link
     B->>App: Open link, tap Lock
     App->>FNN: new_invoice (payment_hash, 24h hold, 15m expiry)
@@ -183,6 +186,8 @@ sequenceDiagram
   the invoice currency from `node_info.chain_hash` instead of hardcoding a network.
 - **Storage** — one JSON document (`handoff/data/db.json`, gitignored) behind a repository
   interface. No external database.
+- **Uploads** — seller photos are written to `DATA_DIR/uploads` and served by
+  `GET /api/uploads/<name>`; only the references are stored on the handoff.
 - **Chain** — two FNN v0.10.1 nodes (merchant and payer) with a public channel; CKB testnet settles
   channel state.
 
@@ -252,6 +257,7 @@ flowchart LR
     API --> DOM
     DOM --> FIB
     DOM --> REPO --> STORE
+    API --> UPLOADS[("Uploads<br/>data/uploads")]
     FIB --> ESC
     FIB --> PAY
     ESC <-->|"public channel, 300 CKB"| PAY
@@ -405,19 +411,20 @@ Network, contracts, addresses and wallet requirements are documented in detail i
 
 | Suite | Command | Scope |
 |---|---|---|
-| Typecheck, lint, unit tests | `npm run check` | TypeScript, ESLint, 38 Vitest tests |
+| Typecheck, lint, unit tests | `npm run check` | TypeScript, ESLint, 51 Vitest tests |
 | Unit tests only | `npm test` | Amount parsing and formatting, order state machine, chain-to-currency mapping, Fiber error mapping, preimage redaction |
 | Coverage | `npm run test:coverage` | Vitest coverage report |
 | Mock end-to-end | `npm run verify` | create, pay, HELD, release; cancel; expiry, against the mock node |
 | Real end-to-end (settle) | `npm run e2e:real` | Through the product API on CKB testnet; asserts `Paid`/`Success` |
 | Real end-to-end (refund) | `npm run e2e:real:cancel` | Asserts `Cancelled`/`Failed` and that the listing re-opens |
+| Photo upload smoke | `npm run smoke:photos` | Uploads two images, serves one, blocks traversal, rejects a one-photo listing, then creates a two-photo listing |
 | RUSD smoke | `npm run smoke:rusd` | Preflights the payer's RUSD balance and exits clearly while the faucet is broken |
 
 UI verification was run with a Playwright harness kept outside the repository because it embeds
 machine-specific paths. Results from the last run:
 
 ```text
-interaction flows   52 steps, 0 failures, no console errors   (1440 / 768 / 390)
+interaction flows   58 steps, 0 failures, no console errors   (1440 / 768 / 390)
 layout sweep        40 checks, 0 overflow, 0 console errors   (5 routes x 8 widths)
 contrast            0 failing text styles (WCAG AA, measured)
 keyboard focus      22 tab stops, 0 without a visible ring
@@ -446,7 +453,7 @@ process with a reachable Fiber node and a persistent data directory.
 | App host | A long-running Node process (`npm run build`, `npm run start`); serverless is unsuitable because the JSON store and the FNN connection are stateful |
 | Fiber node | FNN v0.10.1 reachable from the app, preferably with a public announced address |
 | Payer | A second funded node behind `PAYER_RPC_URL`, or `DEMO_PAYER=false` so buyers pay from their own wallet |
-| Storage | `DATA_DIR` on a persistent volume; the JSON store is lost on redeploy |
+| Storage | `DATA_DIR` on a persistent volume; it holds `db.json` and `uploads/`, both lost on redeploy |
 | Secrets | `FIBER_RPC_TOKEN` and `PAYER_RPC_TOKEN` through the host's secret manager |
 | TLS | Standard HTTPS for the app; required if Fiber RPC is proxied |
 

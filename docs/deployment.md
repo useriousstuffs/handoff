@@ -20,7 +20,7 @@ npm run start          # http://localhost:3000
 | Requirement | Why |
 |---|---|
 | Long-running Node process | The JSON store and the FNN connection are stateful; serverless functions are a poor fit |
-| Persistent volume | `DATA_DIR` (default `./data`) holds `db.json`; without a volume every redeploy wipes orders |
+| Persistent volume | `DATA_DIR` (default `./data`) holds `db.json` **and** `uploads/`; without a volume every redeploy wipes orders and listing photos |
 | Network access to FNN | `FIBER_RPC_URL` must reach the merchant node; `PAYER_RPC_URL` must reach the payer node (or set `DEMO_PAYER=false`) |
 | Fiber node with a public address | For real users, the merchant node should be reachable over public relays — run it on a VPS, not a laptop |
 | TLS | Standard HTTPS for the app; required if you put RPC behind a proxy |
@@ -74,7 +74,9 @@ configured asset. Then walk the loop once with a small amount and confirm the in
 
 ## Known limitations for production
 
-- JSON storage is single-process and last-write-wins; move to Postgres before real traffic.
+- JSON storage is single-process and last-write-wins; move to a database before real traffic.
+- Uploaded photos live on the local filesystem, not object storage; a multi-instance deployment needs
+  shared storage or a move to S3-compatible buckets.
 - No rate limiting, no authentication, no audit log.
 - Public relay routing was not achieved on the development machine (needs the VPS above).
 - RUSD cannot be offered until the Stable++ faucet is fixed.

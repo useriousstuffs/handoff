@@ -30,6 +30,11 @@ export function BuyerHandoffPage({
   }, [initialViewRole, handoffId]);
 
   const handoff = getHandoff(handoffId);
+  const [activeImage, setActiveImage] = useState(0);
+
+  useEffect(() => {
+    setActiveImage(0);
+  }, [handoffId]);
 
   if (!handoff) {
     return (
@@ -66,6 +71,12 @@ export function BuyerHandoffPage({
   }
 
   const breakdown = calculateFeeBreakdown(handoff.priceRusd);
+  const gallery = handoff.images?.length
+    ? handoff.images
+    : handoff.imageUrl
+      ? [handoff.imageUrl]
+      : [];
+  const galleryImage = gallery[activeImage] ?? gallery[0];
   const errorScenario = handoff.order?.errorScenario ?? 'NONE';
   const presentation = getStatePresentation(
     handoff.status,
@@ -115,15 +126,42 @@ export function BuyerHandoffPage({
             aria-label="Meetup and item details"
             className="rounded-[20px] bg-white shadow-[0_6px_20px_rgba(0,0,0,0.06)] overflow-hidden"
           >
-            {handoff.imageUrl && !imgFailed ? (
-              <div className="aspect-[16/9] w-full bg-[#181818]">
-                <img
-                  src={handoff.imageUrl}
-                  alt={handoff.title}
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgFailed(true)}
-                  className="w-full h-full object-cover"
-                />
+            {gallery.length > 0 && galleryImage && !imgFailed ? (
+              <div>
+                <div className="aspect-[16/9] w-full bg-[#181818]">
+                  <img
+                    src={galleryImage}
+                    alt={handoff.title}
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgFailed(true)}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                {gallery.length > 1 && (
+                  <div className="flex gap-2 overflow-x-auto bg-white px-3 py-3 border-b border-[#EAEAEA]">
+                    {gallery.map((src, index) => (
+                      <button
+                        key={`${src}-${index}`}
+                        type="button"
+                        onClick={() => setActiveImage(index)}
+                        aria-label={`Show photo ${index + 1} of ${gallery.length}`}
+                        aria-pressed={index === activeImage}
+                        className={`h-16 w-24 shrink-0 overflow-hidden rounded-[8px] border transition-opacity ${
+                          index === activeImage
+                            ? 'border-[#181818] ring-2 ring-[#9E3300]'
+                            : 'border-[#E2E2E2] opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <img
+                          src={src}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="py-8 px-6 border-b border-[#EAEAEA] bg-[#F5F5F5] flex items-center gap-3 text-[#454545]">

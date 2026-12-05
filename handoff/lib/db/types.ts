@@ -24,6 +24,8 @@ export type Handoff = {
   description: string;
   price: string;
   asset: AssetSymbol;
+  /** Uploaded listing photos, served from /api/uploads/<name>. */
+  images?: string[];
   meetupStart: string;
   meetupEnd: string;
   location: string;

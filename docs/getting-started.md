@@ -47,6 +47,7 @@ curl -s http://localhost:3000/api/health        # rail + asset + channel summary
 curl -s http://localhost:3000/api/fiber/status  # FNN version, channels, demoPayer
 npm run check                                   # typecheck + lint + 35 tests
 npm run verify                                  # mock end-to-end (release/cancel/expiry)
+npm run smoke:photos                            # upload + serve + min-2 photo rule
 npm run build && npm run start                  # production build on :3000
 ```
 
@@ -102,5 +103,6 @@ curl -s -X POST http://127.0.0.1:8227 -H 'content-type: application/json' \
 | `409 This payment request is still payable` | Expiry refused to mark an order `EXPIRED` because the invoice could still be paid — refresh the order instead. |
 | Second `next dev` refuses to start | Next 16 allows one dev server per project directory; stop the other one or use `next start` on another port. |
 | Env changes have no effect | `.env.local` must live in `handoff/`; restart the dev server after editing. |
+| Photos are rejected on upload | Each file must be JPEG, PNG or WebP and 5 MB or smaller; the listing needs at least two. Files are written to `DATA_DIR/uploads`, so the directory must be writable. |
 | RUSD claims fail with contract error 26 | External Stable++ faucet bug — see [evidence/2026-12-04-rusd-blocked.md](evidence/2026-12-04-rusd-blocked.md). Use the CKB rail. |
 | Type errors after pulling | `npm install` again, then `npm run typecheck`. |
