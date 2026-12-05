@@ -454,7 +454,7 @@ Pay with demo wallet → Funds secured → Release (or Cancel and refund).
 Checks:
 
 ```bash
-npm run check     # typecheck, lint, 38 unit tests
+npm run check     # typecheck, lint, 77 unit tests
 npm run verify    # mock end-to-end: release, cancel, expiry (starts its own mock on 18227)
 npm run build     # production build
 npm run start     # serve the build on :3000
@@ -572,7 +572,7 @@ Network, contracts, addresses and wallet requirements are documented in detail i
 
 | Suite | Command | Scope |
 |---|---|---|
-| Typecheck, lint, unit tests | `npm run check` | TypeScript, ESLint, 64 Vitest tests |
+| Typecheck, lint, unit tests | `npm run check` | TypeScript, ESLint, 77 Vitest tests |
 | Unit tests only | `npm test` | Amount parsing/formatting, order state machine, chain-to-currency mapping, Fiber error mapping, channel-state flags, asset guard, DB store corruption, preimage redaction, stale-meter arithmetic |
 | Coverage | `npm run test:coverage` | Vitest coverage report |
 | Mock end-to-end | `npm run verify` | create, pay, HELD, release; cancel; expiry, against the mock node |

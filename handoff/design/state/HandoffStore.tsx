@@ -300,7 +300,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, loadHandoffs, upsertHandoff]
+    [getHandoff, upsertHandoff]
   );
 
   const payWithDemoWallet = useCallback(
@@ -326,7 +326,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, loadHandoffs, upsertHandoff]
+    [getHandoff, upsertHandoff]
   );
 
   const releaseFunds = useCallback(
@@ -348,7 +348,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, loadHandoffs, upsertHandoff]
+    [getHandoff, upsertHandoff]
   );
 
   const cancelAndRefund = useCallback(
@@ -370,7 +370,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, loadHandoffs, upsertHandoff]
+    [getHandoff, upsertHandoff]
   );
 
   const createNewHold = useCallback(
@@ -394,7 +394,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, loadHandoffs, upsertHandoff]
+    [getHandoff, upsertHandoff]
   );
 
   const refreshStatus = useCallback(
@@ -457,7 +457,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         },
       });
     },
-    [getHandoff, loadHandoffs, upsertHandoff]
+    [getHandoff, upsertHandoff]
   );
 
   const applyMatrixState = useCallback(
@@ -512,7 +512,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         },
       });
     },
-    [getHandoff, loadHandoffs, upsertHandoff]
+    [getHandoff, upsertHandoff]
   );
 
   const resetDemoData = useCallback(() => {

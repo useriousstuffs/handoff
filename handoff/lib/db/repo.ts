@@ -121,18 +121,6 @@ export async function createHandoff(input: CreateHandoffRecord): Promise<Handoff
   });
 }
 
-export async function reserveHandoff(handoffId: string): Promise<Handoff> {
-  return getStore().mutate((db) => {
-    const handoff = db.handoffs.find((candidate) => candidate.id === handoffId);
-    if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
-    if (handoff.status !== "OPEN") {
-      throw new AppError("CONFLICT", "This handoff is no longer available", 409);
-    }
-    handoff.status = "RESERVED";
-    return handoff;
-  });
-}
-
 export type UpdateHandoffListing = {
   mode: ListingMode;
   /** Sale price; absent when the listing is rent-only. */

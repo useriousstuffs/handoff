@@ -38,6 +38,13 @@ const eslintConfig = defineConfig([
       "no-console": "warn",
     },
   },
+  {
+    // CLI scripts print progress and JSON summaries; console output is the interface.
+    files: ["scripts/**/*.{ts,mjs,js}"],
+    rules: {
+      "no-console": "off",
+    },
+  },
 ]);
 
 export default eslintConfig;

@@ -61,10 +61,6 @@ export function randomPreimage(): Hex {
   return `0x${randomBytes(32).toString("hex")}`;
 }
 
-export function randomHash(): Hex {
-  return `0x${randomBytes(32).toString("hex")}`;
-}
-
 export function shortHex(value: string, head = 10, tail = 8): string {
   if (value.length <= head + tail + 1) return value;
   return `${value.slice(0, head)}…${value.slice(-tail)}`;

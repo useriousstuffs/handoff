@@ -78,11 +78,3 @@ export function transition(order: Order, action: OrderAction): Order {
     }
   }
 }
-
-export function canRelease(order: Order): boolean {
-  return order.status === "HELD";
-}
-
-export function canCancel(order: Order): boolean {
-  return order.status === "AWAITING_PAYMENT" || order.status === "HELD";
-}

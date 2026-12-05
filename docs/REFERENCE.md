@@ -8,7 +8,7 @@
 
 ## 1. What we are building
 
-**Handoff** is escrow for crypto-native P2P resale. A seller creates a link for an item (GPU, phone, hardware wallet, sneakers, camera gear). The buyer locks RUSD in a Fiber **hold invoice**. They meet and inspect. The buyer releases the funds, or cancels and the funds return. No custodian, no chargebacks, no ~3% Escrow.com fee.
+**Handoff** is escrow for crypto-native P2P resale. A seller creates a link for an item (GPU, phone, hardware wallet, sneakers, camera gear). The buyer locks the price in a Fiber **hold invoice** (CKB on the current testnet deployment; `DEMO_ASSET` also accepts RUSD). They meet and inspect. The buyer releases the funds, or cancels and the funds return. No custodian, no chargebacks, no ~3% Escrow.com fee.
 
 One loop: **create link → lock funds → meet → inspect → release / cancel.**
 
@@ -86,7 +86,7 @@ When something is unknown:
 - [x] **Real E2E through the product** — app API/UI create → pay → HELD → release → on-chain Paid/Success, public channel, see `evidence/2026-12-04-real-app-e2e.md`
 - [ ] Real RUSD channel/payment on testnet — **deferred (CKB rail in use)**; faucet blocked by error 26, see `evidence/2026-12-04-rusd-blocked.md`; `scripts/rusd-smoke.mjs` ready
 - [ ] Public relay routing (bottle/bracer Init did not complete locally; VPS/public address next)
-- [x] **Final E2E** — real settle + real refund through the product, mock loop, 35 tests, 45 UI steps, 40 layout checks: `evidence/2026-12-04-final-e2e.md`
+- [x] **Final E2E** — real settle + real refund through the product, mock loop, 35 tests / 45 UI steps at that date (77 tests today), 40 layout checks: `evidence/2026-12-04-final-e2e.md`
 - [x] **Fiber API audit** — every value and claim checked against FNN v0.10.1; chain→currency, expiry units, hold semantics, status enums, channel states, keysend fields: `evidence/2026-12-05-fiber-api-audit.md`
 - [x] **One asset per deployment** — labels hydrate from `DEMO_ASSET`; `createOrder` rejects a mismatched listing before minting an invoice (ADR-016)
 - [x] **Meter mode** — invoice-free `keysend` ticks, server-side cap, one running meter per listing, idle meters abandoned after 30 min: real testnet `METER=PASS`, `evidence/2026-12-05-meter-mode.md`
@@ -94,6 +94,7 @@ When something is unknown:
 - [x] **Review fixes** — concurrent ticks can no longer double-pay, transient errors no longer kill a meter, a 25% spend guard protects the payer node, reload re-attaches to a running meter, and the E2E can no longer pass with zero payments: `evidence/2026-12-05-review-fixes.md`
 - [x] **Truthful error states** — the UI no longer blames the Fiber node for a listing conflict or an unreachable app, and every error state has a working retry; proven by killing the escrow node and recovering: `evidence/2026-12-05-error-copy.md`
 - [x] **Seller payout** — seller invoice validated with `parse_invoice` (currency, asset, exact net), stored on the listing, paid at release; wrong amounts rejected before any money moves: real testnet `PAYOUT=PASS`, `evidence/2026-12-05-seller-payout.md`
+- [x] **Checklist review** — dead code removed, lint noise eliminated (0 problems), stale hook deps and README test counts corrected; local demo, mock E2E, production build and a headless browser run of both flows re-verified: `evidence/2026-12-05-checklist-review.md`
 - [x] Documentation and demo walkthrough written (`09-DEMO-WALKTHROUGH.md`, refreshed screenshots)
 - [ ] Demo walkthrough **recorded**
 
@@ -101,7 +102,7 @@ When something is unknown:
 
 ## 6. Definition of done (MVP)
 
-- A seller can create a handoff link with an RUSD price and meetup window.
+- A seller can create a handoff link with a price in the deployment asset and a meetup window.
 - A buyer can open the link, create an order, and pay a **real testnet hold invoice**.
 - The order reaches `HELD` when `get_invoice = Received` (or `Paid`). The sender's payment status is
   display-only (ADR-012).
