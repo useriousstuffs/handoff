@@ -90,6 +90,27 @@ files on disk: 4
 This closes the loop: the two-photo rule, local storage and serving work in the same run that
 settles and refunds a real Fiber hold invoice.
 
+## Photo UI audit — 8 widths
+
+The new controls were audited separately from the rest of the page: font contrast is measured
+against the effective background, and the page is checked for horizontal overflow at each width.
+
+Widths: 320, 360, 390, 414, 430, 768, 1024, 1440.
+
+```
+label "Item photos"       17.76 : 1
+photo counter              7.81 : 1
+format hint                7.49 : 1
+"Choose photos" button    17.76 : 1
+inline error               6.47 : 1
+remove-photo icon         17.76 : 1
+page overflow              0 at every width
+console errors             0 at every width
+```
+
+All measured text is above the 4.5:1 AA threshold; the smallest value is the error message at
+6.47:1. No control drops below the 24×24 px target (the remove button measures exactly 24×24).
+
 ## Known limits
 
 - Photos are files on the local disk, not object storage; a multi-instance deployment needs shared
