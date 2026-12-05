@@ -12,6 +12,7 @@ import {
   cancelOrderApi,
   createHandoffApi,
   createOrderApi,
+  designErrorMessage,
   errorScenarioFor,
   loadHandoffsApi,
   setPayoutInvoiceApi,
@@ -288,14 +289,18 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         const fallback = target.order ?? createOrderForHandoff(target);
         upsertHandoff({
           ...target,
-          order: { ...fallback, errorScenario: errorScenarioFor(error) },
+          order: {
+            ...fallback,
+            errorScenario: errorScenarioFor(error),
+            ...(designErrorMessage(error) ? { errorMessage: designErrorMessage(error)! } : {}),
+          },
         });
       } finally {
         setIsBusyId(null);
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, upsertHandoff]
+    [getHandoff, loadHandoffs, upsertHandoff]
   );
 
   const payWithDemoWallet = useCallback(
@@ -310,14 +315,18 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         upsertHandoff({
           ...target,
-          order: { ...target.order, errorScenario: errorScenarioFor(error) },
+          order: {
+            ...target.order,
+            errorScenario: errorScenarioFor(error),
+            ...(designErrorMessage(error) ? { errorMessage: designErrorMessage(error)! } : {}),
+          },
         });
       } finally {
         setIsBusyId(null);
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, upsertHandoff]
+    [getHandoff, loadHandoffs, upsertHandoff]
   );
 
   const releaseFunds = useCallback(
@@ -339,7 +348,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, upsertHandoff]
+    [getHandoff, loadHandoffs, upsertHandoff]
   );
 
   const cancelAndRefund = useCallback(
@@ -361,7 +370,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, upsertHandoff]
+    [getHandoff, loadHandoffs, upsertHandoff]
   );
 
   const createNewHold = useCallback(
@@ -385,13 +394,28 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, upsertHandoff]
+    [getHandoff, loadHandoffs, upsertHandoff]
   );
 
   const refreshStatus = useCallback(
     async (handoffId: string) => {
       const target = getHandoff(handoffId);
-      if (!target?.order) return;
+      if (!target) return;
+
+      // A failed action can leave a placeholder order that never reached the node.
+      // Syncing it would 404 forever, so re-read the listing from the server instead.
+      if (!target.order || target.order.errorScenario) {
+        setIsBusyId(handoffId);
+        setBusyActionLabel('Re-reading listing…');
+        try {
+          await loadHandoffs();
+        } finally {
+          setIsBusyId(null);
+          setBusyActionLabel(null);
+        }
+        return;
+      }
+
       setIsBusyId(handoffId);
       setBusyActionLabel('Checking Fiber escrow status…');
       try {
@@ -406,14 +430,18 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         upsertHandoff({
           ...target,
-          order: { ...target.order, errorScenario: errorScenarioFor(error) },
+          order: {
+            ...target.order,
+            errorScenario: errorScenarioFor(error),
+            ...(designErrorMessage(error) ? { errorMessage: designErrorMessage(error)! } : {}),
+          },
         });
       } finally {
         setIsBusyId(null);
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, upsertHandoff]
+    [getHandoff, loadHandoffs, upsertHandoff]
   );
 
   const setScenario = useCallback(
@@ -429,7 +457,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         },
       });
     },
-    [getHandoff, upsertHandoff]
+    [getHandoff, loadHandoffs, upsertHandoff]
   );
 
   const applyMatrixState = useCallback(
@@ -484,7 +512,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         },
       });
     },
-    [getHandoff, upsertHandoff]
+    [getHandoff, loadHandoffs, upsertHandoff]
   );
 
   const resetDemoData = useCallback(() => {

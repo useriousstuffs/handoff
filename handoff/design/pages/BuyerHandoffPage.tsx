@@ -167,7 +167,7 @@ export function BuyerHandoffPage({
               {...(handoff.order?.payoutPaymentHash
                 ? { payoutPaymentHash: handoff.order.payoutPaymentHash }
                 : {})}
-              {...(handoff.order?.lastError ? { lastError: handoff.order.lastError } : {})}
+              {...(handoff.order?.errorMessage ? { lastError: handoff.order.errorMessage } : {})}
             />
           )}
 

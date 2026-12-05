@@ -85,7 +85,12 @@ export function EscrowReceiptCard({
   const handlePrimaryAction = async () => {
     if (isBusy) return;
 
-    if (errorScenario === 'RAIL_OFFLINE' || errorScenario === 'PAYOUT_PENDING') {
+    if (
+      errorScenario === 'RAIL_OFFLINE' ||
+      errorScenario === 'SERVICE_OFFLINE' ||
+      errorScenario === 'LISTING_UNAVAILABLE' ||
+      errorScenario === 'PAYOUT_PENDING'
+    ) {
       await refreshStatus(handoff.id);
       return;
     }

@@ -27,6 +27,8 @@ export type SemanticTone = 'amber' | 'mint' | 'blue' | 'neutral' | 'red';
 export type ErrorScenario =
   | 'NONE'
   | 'RAIL_OFFLINE'
+  | 'SERVICE_OFFLINE'
+  | 'LISTING_UNAVAILABLE'
   | 'INSUFFICIENT_LIQUIDITY'
   | 'EXPIRED_WHILE_POLLING'
   | 'RELEASE_FAILED'
@@ -53,8 +55,8 @@ export interface EscrowOrder {
   /** Seller's payout invoice and the payment that paid it (set by the API). */
   payoutInvoice?: string;
   payoutPaymentHash?: string;
-  /** Last server-side error for this order, e.g. a payout that could not be sent. */
-  lastError?: string;
+  /** Last server-side message for a failed action, shown verbatim when it is specific. */
+  errorMessage?: string;
   isSyncing?: boolean;
   errorScenario?: ErrorScenario;
 }
@@ -397,6 +399,56 @@ export function getStatePresentation(
         { label: 'Funds received', state: order?.status === 'HELD' ? 'complete' : 'active', detail: 'Waiting on node confirmation' },
         { label: 'Payment in flight', state: 'failed', detail: 'Escrow rail unreachable' },
         { label: 'Settlement released', state: 'pending', detail: 'Paused until rail recovers' },
+      ],
+    };
+  }
+
+  if (errorScenario === 'SERVICE_OFFLINE') {
+    return {
+      tone: 'red',
+      handoffBadge: handoffStatus === 'RESERVED' ? 'Reserved' : 'Open',
+      orderHeadline: 'The Handoff service did not answer.',
+      buyerSummary:
+        'Nothing was sent and your funds have not moved. The app itself did not respond, so this says nothing about the Fiber node.',
+      sellerSummary:
+        'The status check never reached the app. No settlement has occurred and the last known state is kept.',
+      primaryActionLabel: 'Try again',
+      secondaryActionLabel: null,
+      recoveryActionLabel: null,
+      safetyNote: 'Last known state is preserved. Nothing was sent or lost.',
+      progressStep: order?.status === 'HELD' ? 2 : 1,
+      technicalPairLabel: 'App: Unreachable',
+      proofSteps: [
+        { label: 'Payment request', state: 'pending', detail: 'Unknown until the app answers' },
+        { label: 'Funds received', state: 'pending', detail: 'Not confirmed' },
+        { label: 'Payment in flight', state: 'pending', detail: 'Not confirmed' },
+        { label: 'Settlement released', state: 'pending', detail: 'Not confirmed' },
+      ],
+    };
+  }
+
+  if (errorScenario === 'LISTING_UNAVAILABLE') {
+    return {
+      tone: 'amber',
+      handoffBadge: handoffStatus === 'RESERVED' ? 'Reserved' : 'Open',
+      orderHeadline: 'That action is not available for this listing.',
+      buyerSummary:
+        order?.errorMessage ??
+        'The listing changed state before the request completed. Refresh to see its current terms.',
+      sellerSummary:
+        order?.errorMessage ??
+        'The listing is not in a state that allows that action right now.',
+      primaryActionLabel: 'Refresh listing',
+      secondaryActionLabel: null,
+      recoveryActionLabel: null,
+      safetyNote: 'No payment was created and no funds moved.',
+      progressStep: order?.status === 'HELD' ? 2 : 1,
+      technicalPairLabel: 'Listing: Not available',
+      proofSteps: [
+        { label: 'Payment request', state: 'pending', detail: 'Not created' },
+        { label: 'Funds received', state: 'pending', detail: 'Nothing locked' },
+        { label: 'Payment in flight', state: 'pending', detail: 'Nothing in flight' },
+        { label: 'Settlement released', state: 'pending', detail: 'Nothing settled' },
       ],
     };
   }

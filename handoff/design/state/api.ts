@@ -134,7 +134,7 @@ function mapOrder(order: ApiOrder | null): EscrowOrder | null {
     cancelledAt: order.cancelledAt ?? null,
     ...(order.payoutInvoice ? { payoutInvoice: order.payoutInvoice } : {}),
     ...(order.payoutPaymentHash ? { payoutPaymentHash: order.payoutPaymentHash } : {}),
-    ...(order.lastError ? { lastError: order.lastError } : {}),
+    ...(order.lastError ? { errorMessage: order.lastError } : {}),
     errorScenario,
   };
 }
@@ -307,8 +307,21 @@ function mapRequired(order: ApiOrder): EscrowOrder {
 
 export function errorScenarioFor(error: unknown): ErrorScenario {
   const code = error instanceof DesignApiError ? error.code : "NETWORK";
+  // Only actual rail failures may claim the rail is down. A browser that cannot reach the
+  // app, or a listing that refuses the action, must not blame the Fiber node.
+  if (code === "NETWORK" || code === "BAD_RESPONSE") return "SERVICE_OFFLINE";
+  if (code === "CONFLICT" || code === "NOT_FOUND" || code === "VALIDATION_ERROR") {
+    return "LISTING_UNAVAILABLE";
+  }
   if (code === "INSUFFICIENT_LIQUIDITY") return "INSUFFICIENT_LIQUIDITY";
   if (code === "INVOICE_EXPIRED") return "EXPIRED_WHILE_POLLING";
   if (code === "PAYMENT_FAILED") return "EXPIRED_WHILE_POLLING";
+  if (code === "FIBER_UNAVAILABLE" || code === "FIBER_RPC_ERROR") return "RAIL_OFFLINE";
   return "RAIL_OFFLINE";
+}
+
+export function designErrorMessage(error: unknown): string | undefined {
+  if (error instanceof DesignApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return undefined;
 }
