@@ -3,7 +3,7 @@ import { parseUnits } from "@/lib/fiber/amounts";
 import {
   MAX_HANDOFF_IMAGES,
   MIN_HANDOFF_IMAGES,
-  UPLOAD_URL_PREFIX,
+  isListingPhotoUrl,
 } from "@/lib/domain/uploads";
 import { AppError } from "./errors";
 
@@ -19,14 +19,7 @@ const priceSchema = z
     }
   }, "Amount must be greater than zero");
 
-const listingPhotoSchema = z
-  .string()
-  .refine(
-    (value) =>
-      value.startsWith(UPLOAD_URL_PREFIX) &&
-      /^[a-z0-9-]+\.(jpg|png|webp)$/.test(value.slice(UPLOAD_URL_PREFIX.length)),
-    "Photo must be an uploaded image",
-  );
+const listingPhotoSchema = z.string().refine(isListingPhotoUrl, "Photo must be an app image");
 
 const listingPriceFields = {
   mode: z.enum(["SALE", "RENT", "BOTH"]),

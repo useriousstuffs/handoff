@@ -1,4 +1,5 @@
 import { getHandoffView, updateHandoffListing } from "@/lib/domain/handoffs";
+import { ensureDemoListings } from "@/lib/domain/demo-listings";
 import { toPublicOrder } from "@/lib/domain/order-view";
 import { AppError } from "@/lib/http/errors";
 import { jsonHandler } from "@/lib/http/handler";
@@ -12,6 +13,7 @@ export async function GET(
 ) {
   const { id } = await params;
   return jsonHandler(async () => {
+    await ensureDemoListings();
     const view = await getHandoffView(id);
     if (!view) throw new AppError("NOT_FOUND", "Handoff not found", 404);
     return {

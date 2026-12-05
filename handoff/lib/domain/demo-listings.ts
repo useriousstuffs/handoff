@@ -1,0 +1,134 @@
+import { createHandoff, listHandoffs } from "@/lib/domain/handoffs";
+import type { AssetSymbol } from "@/lib/env";
+import { getEnv } from "@/lib/env";
+import { logger } from "@/lib/utils/logger";
+
+/**
+ * Showcase listings for a hosted demo.
+ *
+ * A serverless deployment starts with an empty writable directory, so the first
+ * request would otherwise render an empty catalogue. These listings use photos that
+ * ship in `public/`, so they render without any upload. They are demo data, not
+ * user data: set `DEMO_AUTOSEED=false` to disable.
+ */
+
+const PHOTOS = {
+  wallet: "/src/assets/images/hardware_wallet_studio_1796314011478.jpg",
+  gpu: "/src/assets/images/gpu_founders_studio_1796314011144.jpg",
+  camera: "/src/assets/images/rangefinder_camera_studio_1796314011823.jpg",
+  phone: "/src/assets/images/titanium_smartphone_studio_1796314012084.jpg",
+} as const;
+
+// Prices are sized per asset so the demo loop fits inside a testnet channel.
+const PRICES: Record<AssetSymbol, [string, string, string, string]> = {
+  RUSD: ["5", "1250", "3400", "820"],
+  CKB: ["0.5", "1.25", "3.4", "0.82"],
+};
+
+const RENT_FACTOR = 0.2;
+const rentFor = (sale: string) => (Number(sale.replace(/,/g, "")) * RENT_FACTOR).toFixed(2);
+
+type DemoListing = {
+  title: string;
+  description: string;
+  location: string;
+  images: [string, string];
+  /** Index into the per-asset price table. */
+  price: 0 | 1 | 2 | 3;
+  /** Days from today and the UTC hour the meetup opens. */
+  day: number;
+  hour: number;
+};
+
+const ITEMS: DemoListing[] = [
+  {
+    title: "Coldcard Q Hardware Signer (Sealed)",
+    description:
+      "Factory-sealed Coldcard Q with tamper-evident bag intact. Bring your phone to verify serial and bag seal at the table before releasing the funds.",
+    location: "Blue Bottle Coffee, Mint Plaza SF",
+    images: [PHOTOS.wallet, PHOTOS.phone],
+    price: 0,
+    day: 1,
+    hour: 17,
+  },
+  {
+    title: "NVIDIA RTX 4090 Founders Edition 24GB",
+    description:
+      "Original box, 12VHPWR adapter, receipt included. Happy to run a 5-minute FurMark or port check on my compact test bench during the meetup.",
+    location: "Capital One Cafe, Union Square",
+    images: [PHOTOS.gpu, PHOTOS.wallet],
+    price: 1,
+    day: 1,
+    hour: 20,
+  },
+  {
+    title: "Leica M10-R Digital Rangefinder + 35mm Summicron",
+    description:
+      "Clean rangefinder patch, zero sensor dust, shutter count under 4,200. Includes two batteries, charger, and leather half-case.",
+    location: "Sightglass Coffee, SoMa",
+    images: [PHOTOS.camera, PHOTOS.phone],
+    price: 2,
+    day: 2,
+    hour: 18,
+  },
+  {
+    title: "iPhone 16 Pro 256GB Natural Titanium (Unlocked)",
+    description:
+      "Battery health 100%, AppleCare+ eligible, clean IMEI. We can verify carrier unlock and Face ID together before release.",
+    location: "Ferry Building South Arcade",
+    images: [PHOTOS.phone, PHOTOS.wallet],
+    price: 3,
+    day: 2,
+    hour: 21,
+  },
+];
+
+function meetupWindow(day: number, hour: number): { start: string; end: string } {
+  const start = new Date();
+  start.setUTCDate(start.getUTCDate() + day);
+  start.setUTCHours(hour, 0, 0, 0);
+  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
+async function seed(asset: AssetSymbol): Promise<void> {
+  const prices = PRICES[asset];
+  for (const item of ITEMS) {
+    const salePrice = prices[item.price];
+    const { start, end } = meetupWindow(item.day, item.hour);
+    await createHandoff({
+      title: item.title,
+      description: item.description,
+      mode: "BOTH",
+      salePrice,
+      rentPrice: rentFor(salePrice),
+      meetupStart: start,
+      meetupEnd: end,
+      location: item.location,
+      images: [...item.images],
+      sellerName: "Demo seller",
+    });
+  }
+  logger.info("demo.seeded", { listings: ITEMS.length, asset });
+}
+
+let inFlight: Promise<void> | null = null;
+
+/** Seed the showcase listings once per process, only when the store is empty. */
+export async function ensureDemoListings(): Promise<void> {
+  const env = getEnv();
+  if (!env.demoAutoSeed) return;
+
+  inFlight ??= (async () => {
+    if ((await listHandoffs()).length > 0) return;
+    try {
+      await seed(env.demoAsset);
+    } catch (error) {
+      logger.error("demo.seed_failed", {
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  })();
+
+  await inFlight;
+}

@@ -10,18 +10,24 @@ const scriptSchema = z.object({
 });
 
 const envSchema = z.object({
-  FIBER_RPC_URL: z.string().url().default("http://127.0.0.1:8227"),
+  // "demo" runs the in-process rail (lib/fiber/demo-rail.ts); anything else must be a URL.
+  FIBER_RPC_URL: z.union([z.literal("demo"), z.string().url()]).default("http://127.0.0.1:8227"),
   FIBER_RPC_TOKEN: z.string().min(1).optional(),
-  PAYER_RPC_URL: z.string().url().default("http://127.0.0.1:8237"),
+  PAYER_RPC_URL: z.union([z.literal("demo"), z.string().url()]).default("http://127.0.0.1:8237"),
   PAYER_RPC_TOKEN: z.string().min(1).optional(),
   DEMO_MODE: z.enum(["true", "false"]).default("true"),
   DEMO_PAYER: z.enum(["true", "false"]).default("true"),
   DEMO_ASSET: z.enum(["CKB", "RUSD"]).default("CKB"),
+  DEMO_AUTOSEED: z.enum(["true", "false"]).optional(),
   RUSD_TYPE_SCRIPT: z.string().optional(),
   FEE_BPS: z.coerce.number().int().min(0).max(1000).default(100),
   PAYER_MAX_FEE_BPS: z.coerce.number().int().min(0).max(1000).default(100),
   PAYMENT_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(600).default(90),
-  DATA_DIR: z.string().min(1).default("./data"),
+  // Serverless hosts have a read-only project directory; /tmp is the only writable place.
+  DATA_DIR: z
+    .string()
+    .min(1)
+    .default(process.env.VERCEL ? "/tmp/handoff" : "./data"),
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
 });
 
@@ -36,6 +42,7 @@ export type AppEnv = {
   demoMode: boolean;
   demoPayer: boolean;
   demoAsset: AssetSymbol;
+  demoAutoSeed: boolean;
   rusdTypeScript: RusdTypeScript | null;
   feeBps: number;
   payerMaxFeeBps: number;
@@ -86,6 +93,10 @@ export function getEnv(): AppEnv {
     demoMode: value.DEMO_MODE === "true",
     demoPayer: value.DEMO_PAYER === "true",
     demoAsset: value.DEMO_ASSET,
+    // A hosted demo starts with an empty /tmp, so it seeds itself unless told not to.
+    demoAutoSeed: value.DEMO_AUTOSEED
+      ? value.DEMO_AUTOSEED === "true"
+      : Boolean(process.env.VERCEL),
     rusdTypeScript,
     feeBps: value.FEE_BPS,
     payerMaxFeeBps: value.PAYER_MAX_FEE_BPS,

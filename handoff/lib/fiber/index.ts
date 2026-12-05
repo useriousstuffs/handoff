@@ -10,13 +10,13 @@ let currencyPromise: Promise<Currency> | null = null;
 
 export function getEscrowClient(): FiberRpcClient {
   const env = getEnv();
-  escrowClient ??= new FiberRpcClient(env.fiberRpcUrl, env.fiberRpcToken);
+  escrowClient ??= new FiberRpcClient(env.fiberRpcUrl, env.fiberRpcToken, "escrow");
   return escrowClient;
 }
 
 export function getPayerClient(): FiberRpcClient {
   const env = getEnv();
-  payerClient ??= new FiberRpcClient(env.payerRpcUrl, env.payerRpcToken);
+  payerClient ??= new FiberRpcClient(env.payerRpcUrl, env.payerRpcToken, "payer");
   return payerClient;
 }
 

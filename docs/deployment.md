@@ -1,7 +1,48 @@
 # Deployment
 
-> **Status: not deployed.** There is no public URL for this project. This document describes what a
-> deployment requires and the caveats we already know about — it is not a claim that one exists.
+> **Status: not yet deployed.** There is no public URL for this project. This document describes
+> the two supported shapes — a serverless demo on Vercel, and a long-running server with real
+> Fiber nodes — plus the caveats we already know about.
+
+## Vercel (hosted demo)
+
+The repository is a docs repo with the app in `handoff/`, so the Vercel import needs one field:
+**Root Directory = `handoff`**. Everything else is detected.
+
+1. **Add New Project** → import `useriousstuffs/handoff`.
+2. Set **Root Directory** to `handoff`. Framework preset stays **Next.js**; build and install
+   commands stay default.
+3. Add the environment variables below (Project → Settings → Environment Variables), then Deploy.
+
+```dotenv
+FIBER_RPC_URL=demo          # in-process rail, no node and no network
+PAYER_RPC_URL=demo
+DEMO_MODE=true
+DEMO_PAYER=true
+DEMO_ASSET=CKB
+NEXT_PUBLIC_APP_URL=https://<project>.vercel.app
+```
+
+`DATA_DIR` defaults to `/tmp/handoff` when `VERCEL` is set, because the project directory is
+read-only there. `DEMO_AUTOSEED` defaults to `true` on Vercel: the first request on an empty store
+creates the four showcase listings using photos that ship in `public/`, so the catalogue is never
+blank.
+
+What works on that deployment: the catalogue, listing pages, seller desk (including photo upload),
+escrow lock → pay → release, cancel, meter start/ticks/stop, the proof drawer and the state matrix.
+
+Know what it is:
+
+| Caveat | Effect |
+|---|---|
+| `demo` rail is in-process, one per instance | A payment must be completed on the instance that created the invoice. A single browser session normally stays on one warm instance; a cold start between two clicks can surface `invoice not found`. Real Fiber mode does not have this limit. |
+| `/tmp` is ephemeral | Each cold start begins with an empty store and re-seeds the listings. Orders, edits and uploaded photos do not survive a restart or redeploy. |
+| No real payments | The demo rail simulates FNN; nothing settles on CKB. The UI reports the rail through `/api/fiber/status` (`demoMode: true`). |
+| Uploaded photos | Written to `/tmp/handoff/uploads`; served only while that instance lives. Seeded listings use bundled images, so they always render. |
+
+To run **real Fiber** from Vercel, replace the two `demo` values with publicly reachable FNN
+endpoints (with `FIBER_RPC_TOKEN` / `PAYER_RPC_TOKEN`) and set `DEMO_MODE=false`. The nodes must be
+reachable from the internet — see [Fiber node setup](#fiber-node-setup) below.
 
 ## Build and run
 
@@ -15,11 +56,11 @@ npm run start          # http://localhost:3000
 
 `next build` produces a standard `.next` output; there is no custom server.
 
-## Host requirements
+## Host requirements (real Fiber mode)
 
 | Requirement | Why |
 |---|---|
-| Long-running Node process | The JSON store and the FNN connection are stateful; serverless functions are a poor fit |
+| Long-running Node process | A real FNN connection and the JSON store are stateful; serverless functions are a poor fit for this mode |
 | Persistent volume | `DATA_DIR` (default `./data`) holds `db.json` **and** `uploads/`; without a volume every redeploy wipes orders and listing photos |
 | Network access to FNN | `FIBER_RPC_URL` must reach the merchant node; `PAYER_RPC_URL` must reach the payer node (or set `DEMO_PAYER=false`) |
 | Fiber node with a public address | For real users, the merchant node should be reachable over public relays — run it on a VPS, not a laptop |

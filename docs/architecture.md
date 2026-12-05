@@ -125,9 +125,11 @@ absent.
 ## Dependencies and boundaries
 
 - **No custom contracts, no wallet SDK, no external database, no third-party services.**
-- The only runtime dependency is a reachable FNN RPC endpoint (two for the demo payer).
-- Mock mode replaces FNN with `scripts/mock-fiber.ts`, which mirrors FNN semantics — including the
-  receiver-side `Payment session not found` — so the app's fallback logic is exercised locally.
+- The only runtime dependency is an FNN RPC endpoint (two when the demo payer is enabled). Setting
+  `FIBER_RPC_URL=demo` removes even that: the rail in `lib/fiber/demo-rail.ts` runs in process.
+- The demo rail mirrors FNN semantics — including the receiver-side `Payment session not found` —
+  so the app's fallback logic is exercised without a node. `scripts/mock-fiber.ts` wraps the same
+  module over two JSON-RPC ports for local development and `npm run verify`.
 
 ## Known constraints
 

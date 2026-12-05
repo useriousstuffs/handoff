@@ -44,7 +44,9 @@ export async function getFiberStatus(): Promise<FiberStatus> {
   return {
     version: info.version,
     pubkey: info.pubkey ?? null,
-    demoMode: env.demoMode,
+    // The in-process rail is a simulation regardless of the DEMO_MODE label, so the
+    // UI must never present it as a live node.
+    demoMode: env.demoMode || env.fiberRpcUrl === "demo",
     demoPayer: env.demoPayer,
     asset: symbol,
     channels: matching.map((channel) => ({

@@ -44,7 +44,7 @@ built — is in [Project description](#project-description). This is the fast st
 | In-app payer | A platform-hosted testnet node, labelled as such in the UI |
 | Public relay routing | Not implemented — needs a node with a public announced address |
 | Browser wallet connection | Not implemented |
-| Hosted deployment | Not deployed |
+| Hosted deployment | Not deployed — Vercel-ready: set Root Directory `handoff` and `FIBER_RPC_URL=demo` |
 
 **Run it locally (about two minutes, no funds needed)**
 
@@ -491,18 +491,19 @@ optional; the defaults target the local mock rail.
 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
-| `FIBER_RPC_URL` | no | `http://127.0.0.1:8227` | Merchant/escrow FNN JSON-RPC endpoint |
+| `FIBER_RPC_URL` | no | `http://127.0.0.1:8227` | Merchant/escrow FNN JSON-RPC endpoint, or `demo` for the in-process rail |
 | `FIBER_RPC_TOKEN` | no | — | Bearer token when the node enables auth |
-| `PAYER_RPC_URL` | no | `http://127.0.0.1:8237` | Payer FNN endpoint used by the in-app payer |
+| `PAYER_RPC_URL` | no | `http://127.0.0.1:8237` | Payer FNN endpoint used by the in-app payer, or `demo` |
 | `PAYER_RPC_TOKEN` | no | — | Bearer token for the payer node |
-| `DEMO_MODE` | no | `true` | `true` uses the mock rail, `false` uses real FNN |
+| `DEMO_MODE` | no | `true` | `true` uses the demo rail, `false` uses real FNN |
 | `DEMO_PAYER` | no | `true` | Enables the in-app payer button; set `false` for a public deployment where buyers pay from their own wallet |
 | `DEMO_ASSET` | no | `CKB` | Pricing asset: `CKB` or `RUSD` |
+| `DEMO_AUTOSEED` | no | `true` on Vercel, else `false` | Seed the four showcase listings when the store is empty |
 | `RUSD_TYPE_SCRIPT` | only for `RUSD` | — | Exact UDT type script JSON; the mock placeholder is deliberately invalid |
 | `FEE_BPS` | no | `100` | Seller fee in basis points (100 = 1%) |
 | `PAYER_MAX_FEE_BPS` | no | `100` | Cap on the routing fee the payer accepts |
 | `PAYMENT_TIMEOUT_SECONDS` | no | `90` | `send_payment` timeout |
-| `DATA_DIR` | no | `./data` | Where `db.json` is written |
+| `DATA_DIR` | no | `./data` (`/tmp/handoff` on Vercel) | Where `db.json` and `uploads/` are written |
 | `NEXT_PUBLIC_APP_URL` | no | `http://localhost:3000` | Base URL used when building share links |
 
 Never commit `.env.local`, node keys (`data/ckb/key`, `fiber/store`) or wallet seeds; `.gitignore`
@@ -611,8 +612,33 @@ Known limitations:
 
 ## Deployment
 
-There is no public deployment of this project. The application is deployed by running a Node
-process with a reachable Fiber node and a persistent data directory.
+There is no public deployment of this project yet. Two shapes are supported.
+
+### Vercel — hosted demo (no node required)
+
+The app lives in `handoff/`, so set **Root Directory = `handoff`** when importing the repository;
+Vercel detects Next.js. Add these environment variables and deploy:
+
+```dotenv
+FIBER_RPC_URL=demo
+PAYER_RPC_URL=demo
+DEMO_MODE=true
+DEMO_PAYER=true
+DEMO_ASSET=CKB
+NEXT_PUBLIC_APP_URL=https://<project>.vercel.app
+```
+
+`demo` runs the rail in process (`lib/fiber/demo-rail.ts`) — the same logic the HTTP simulator in
+`scripts/mock-fiber.ts` wraps — so the hosted demo needs no Fiber node and no network. `DATA_DIR`
+defaults to `/tmp/handoff` on Vercel and the four showcase listings seed themselves on an empty
+store, using photos that ship in `public/`.
+
+Caveats, stated plainly: `/tmp` is ephemeral (orders, edits and uploads reset on a cold start), and
+because the rail is per instance, a payment should be completed in the same session that created
+the invoice. Nothing settles on CKB in this mode. Details:
+[docs/deployment.md](docs/deployment.md).
+
+### Server — real Fiber mode
 
 | Piece | Requirement |
 |---|---|
@@ -622,6 +648,9 @@ process with a reachable Fiber node and a persistent data directory.
 | Storage | `DATA_DIR` on a persistent volume; it holds `db.json` and `uploads/`, both lost on redeploy |
 | Secrets | `FIBER_RPC_TOKEN` and `PAYER_RPC_TOKEN` through the host's secret manager |
 | TLS | Standard HTTPS for the app; required if Fiber RPC is proxied |
+
+For real Fiber on Vercel, replace the two `demo` values with publicly reachable FNN endpoints and
+set `DEMO_MODE=false`.
 
 After deployment, check `GET /api/health` and `GET /api/fiber/status`, then run one small trade and
 confirm the invoice moves from `Open` to `Received` to `Paid` on the node.

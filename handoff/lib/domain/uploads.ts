@@ -31,6 +31,25 @@ const CONTENT_TYPES: Record<string, string> = {
 export const UPLOAD_URL_PREFIX = "/api/uploads/";
 const UPLOAD_NAME_PATTERN = /^[a-z0-9-]+\.(jpg|png|webp)$/;
 
+/** Photos shipped in `public/`; demo listings use these so a fresh instance has images. */
+export const BUNDLED_IMAGE_PREFIX = "/src/assets/images/";
+const BUNDLED_NAME_PATTERN = /^[a-z0-9_-]+\.(jpg|png|webp)$/i;
+
+/**
+ * A listing photo is either an uploaded file served by `/api/uploads/:name` or a
+ * bundled image under `/src/assets/images/`. Both are app-relative paths, and both
+ * patterns reject `..`, slashes and any other extension.
+ */
+export function isListingPhotoUrl(value: string): boolean {
+  if (value.startsWith(UPLOAD_URL_PREFIX)) {
+    return UPLOAD_NAME_PATTERN.test(value.slice(UPLOAD_URL_PREFIX.length));
+  }
+  if (value.startsWith(BUNDLED_IMAGE_PREFIX)) {
+    return BUNDLED_NAME_PATTERN.test(value.slice(BUNDLED_IMAGE_PREFIX.length));
+  }
+  return false;
+}
+
 function ascii(bytes: Uint8Array, offset: number, length: number): string {
   return String.fromCharCode(...bytes.slice(offset, offset + length));
 }

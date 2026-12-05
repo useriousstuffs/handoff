@@ -46,12 +46,20 @@ describe("createHandoffSchema — listing photos", () => {
     expect(result.success).toBe(false);
   });
 
-  it("rejects references that are not uploaded images", () => {
+  it("accepts bundled demo photos and rejects anything else", () => {
+    expect(
+      createHandoffSchema.safeParse({
+        ...base,
+        images: ["/src/assets/images/gpu_founders_studio_1796314011144.jpg", photo("b")],
+      }).success,
+    ).toBe(true);
+
     for (const bad of [
-      "/src/assets/images/photo.jpg",
       "https://example.com/photo.png",
       "/api/uploads/../secret.png",
       "/api/uploads/photo.gif",
+      "/src/assets/images/../secret.jpg",
+      "/src/assets/images/photo.gif",
     ]) {
       const result = createHandoffSchema.safeParse({ ...base, images: [bad, photo("b")] });
       expect(result.success).toBe(false);

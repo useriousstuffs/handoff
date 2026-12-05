@@ -95,6 +95,7 @@ When something is unknown:
 - [x] **Truthful error states** — the UI no longer blames the Fiber node for a listing conflict or an unreachable app, and every error state has a working retry; proven by killing the escrow node and recovering: `evidence/2026-12-05-error-copy.md`
 - [x] **Seller payout** — seller invoice validated with `parse_invoice` (currency, asset, exact net), stored on the listing, paid at release; wrong amounts rejected before any money moves: real testnet `PAYOUT=PASS`, `evidence/2026-12-05-seller-payout.md`
 - [x] **Checklist review** — dead code removed, lint noise eliminated (0 problems), stale hook deps and README test counts corrected; local demo, mock E2E, production build and a headless browser run of both flows re-verified: `evidence/2026-12-05-checklist-review.md`
+- [x] **Vercel-ready demo rail** — `FIBER_RPC_URL=demo` runs the mock in process (no node, no second port), `/tmp` storage default, auto-seeded showcase listings with bundled photos; verified escrow + meter + browser flow with no mock server running: `evidence/2026-12-05-vercel-demo-rail.md`
 - [x] Documentation and demo walkthrough written (`09-DEMO-WALKTHROUGH.md`, refreshed screenshots)
 - [ ] Demo walkthrough **recorded**
 

@@ -1,0 +1,67 @@
+# Evidence — 2026-12-05 — Vercel-ready demo rail
+
+Goal: make the repository deployable to Vercel with no Fiber node, no second process and no
+external service, while keeping the real-Fiber path unchanged.
+
+## What changed
+
+| Piece | Change |
+|---|---|
+| `handoff/lib/fiber/demo-rail.ts` | New. The mock state machine extracted from `scripts/mock-fiber.ts` as a transport-free module (`createDemoState`, `handleDemoRpc`, `handleDemoCall`). |
+| `handoff/scripts/mock-fiber.ts` | Now a thin HTTP wrapper over that module, so the script and the serverless path cannot drift. `startMockFiber()` and the CLI entry are unchanged. |
+| `handoff/lib/fiber/rpc.ts` | `FiberRpcClient` takes a role and dispatches to the in-process rail when the URL is exactly `demo`. |
+| `handoff/lib/env.ts` | `FIBER_RPC_URL` / `PAYER_RPC_URL` accept `demo`; `DATA_DIR` defaults to `/tmp/handoff` when `VERCEL` is set; new `DEMO_AUTOSEED` (default true on Vercel). |
+| `handoff/lib/domain/demo-listings.ts` | New. Seeds the four showcase listings on an empty store, with meetup windows relative to today and photos that ship in `public/`. |
+| `handoff/lib/domain/uploads.ts`, `handoff/lib/http/validation.ts` | Listing photos may be an uploaded file (`/api/uploads/<name>.<ext>`) or a bundled image (`/src/assets/images/<name>.<ext>`); both patterns reject traversal and other extensions. |
+| `handoff/lib/domain/status.ts` | `/api/fiber/status` reports `demoMode: true` whenever the rail is `demo`, even if `DEMO_MODE=false`; a simulation is never presented as a live node. |
+| `handoff/app/api/handoffs/route.ts`, `.../[id]/route.ts` | Call `ensureDemoListings()` before reading, so a cold instance is never an empty catalogue. |
+| `handoff/.env.example`, `README.md`, `docs/deployment.md`, `docs/architecture.md` | Document the Vercel shape and its caveats. |
+
+## Verification
+
+No mock server was running (`:18227` free) for any of the `demo` runs below.
+
+```text
+build                    next build succeeded
+check                    tsc clean · eslint 0 problems · vitest 77/77
+verify                   mock HTTP rail: release / cancel / expiry still pass after the refactor
+```
+
+`FIBER_RPC_URL=demo PAYER_RPC_URL=demo DEMO_AUTOSEED=true DATA_DIR=./data/vercel-check`,
+production build on :3002:
+
+```text
+GET /api/health          status=ok demoMode=True asset=CKB fnn=0.10.1 channels=1
+GET /api/handoffs        4 listings, auto-seeded, mode BOTH
+GET /src/assets/images/titanium_smartphone_studio_1796314012084.jpg   200
+
+POST /api/handoffs/:id/orders   -> AWAITING_PAYMENT
+POST /api/orders/:id/pay        -> HELD
+POST /api/orders/:id/release    -> RELEASED
+
+POST /api/sessions              -> RUNNING 0/3
+POST /api/sessions/:id/tick     -> 1/3, Success, spent 0.1
+POST /api/sessions/:id/stop     -> COMPLETED
+```
+
+Headless Chromium against the same instance:
+
+```text
+/h/<listing>  Lock -> Pay with demo wallet -> "Funds secured" -> Release -> confirm
+              -> "Settlement complete"      0 console errors
+```
+
+Real mode after the refactor (FNN 0.10.1 on 8227/8237):
+
+```json
+{ "status": "ok", "demoMode": false, "fiber": { "version": "0.10.1", "channels": 3 } }
+```
+
+## Caveats that remain true
+
+- The in-process rail is per server instance; a payment must be completed on the instance that
+  created the invoice. Real Fiber mode has no such limit.
+- `/tmp` is ephemeral: orders, edits and uploaded photos reset on a cold start; the showcase
+  listings re-seed.
+- Nothing settles on CKB in demo mode.
+- Vercel import still needs **Root Directory = `handoff`**; that is a project setting, not a file.

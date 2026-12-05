@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { logger } from "@/lib/utils/logger";
 import { assertServerOnly } from "@/lib/utils/server-guard";
+import { DemoRpcError, handleDemoCall, type DemoRole } from "./demo-rail";
 import type {
   Channel,
   ConnectPeerParams,
@@ -123,10 +124,37 @@ export class FiberRpcClient {
   constructor(
     private readonly url: string,
     private readonly token: string | null = null,
+    private readonly role: DemoRole = "escrow",
   ) {}
+
+  /**
+   * `url: "demo"` runs the in-process rail from `./demo-rail` instead of HTTP.
+   * Used by deployments that have no Fiber node to talk to; every other value is
+   * a real JSON-RPC endpoint.
+   */
+  private async callDemo<T>(method: string, params: unknown[], startedAt: number): Promise<T> {
+    try {
+      const result = handleDemoCall(this.role, method, params);
+      logger.info("fiber.demo", { method, durationMs: Date.now() - startedAt });
+      return result as T;
+    } catch (error) {
+      if (error instanceof DemoRpcError) {
+        logger.warn("fiber.demo.error", {
+          method,
+          code: error.code,
+          message: error.message,
+          durationMs: Date.now() - startedAt,
+        });
+        throw new FiberRpcError(method, error.code, error.message);
+      }
+      throw error;
+    }
+  }
 
   async call<T>(method: string, params: unknown[] = []): Promise<T> {
     const startedAt = Date.now();
+    if (this.url === "demo") return this.callDemo<T>(method, params, startedAt);
+
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (this.token) headers.authorization = `Bearer ${this.token}`;
 
