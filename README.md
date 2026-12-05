@@ -480,7 +480,9 @@ None of the following is implemented:
 
 1. Restore the RUSD rail once Stable++ fixes its faucet or supplies testnet RUSD.
 2. Run the merchant node on a host with a public address so payments can arrive over public relays.
-3. Add a browser wallet (JoyID or CCC) so buyers are not dependent on the demo payer.
+3. Replace the demo payer with a browser wallet. This is an infrastructure phase, not a UI toggle: it
+   needs a browser Fiber node, a `/wss/` peer, funded channel liquidity and an announced merchant node.
+   See [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md) §6 (W0-W3).
 4. Wire seller payouts through `payoutInvoice`, which is modelled but unused.
 5. Replace the JSON store with a database, add idempotency keys and an append-only event log.
 6. Add email or Telegram notifications for "funds secured" and "release due".
@@ -535,6 +537,7 @@ repository/
 
 | Document | Contents |
 |---|---|
+| [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md) | Authoritative plan: cited protocol facts, phases, gates, validation matrix |
 | [docs/README.md](docs/README.md) | Index of all documentation |
 | [docs/architecture.md](docs/architecture.md) | Components, data flow, Fiber interaction, constraints |
 | [docs/getting-started.md](docs/getting-started.md) | Local setup, environment, mock and real mode, troubleshooting |

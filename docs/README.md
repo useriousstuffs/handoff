@@ -12,6 +12,7 @@ The documentation is split into two layers:
 
 | If you want to… | Read |
 |---|---|
+| Understand the plan that the code follows | [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) |
 | Understand the project quickly | [../README.md](../README.md) |
 | See the system design and data flow | [architecture.md](architecture.md) |
 | Run it locally, mock or testnet | [getting-started.md](getting-started.md) |

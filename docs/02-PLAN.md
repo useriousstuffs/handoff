@@ -1,5 +1,12 @@
 # 02 — Implementation Plan
 
+> **Superseded (2026-12-04):** this plan was written from product intent, before the protocol
+> validation pass. The authoritative plan is
+> [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md); every technical statement there carries a doc
+> citation. Known inaccuracies kept here for history: the `HELD` rule (see ADR-012), acceptance
+> criterion M4 (RUSD plus payout), the "settle" wording (settlement is off-chain), and the wallet
+> roadmap (see §6 of the new plan).
+
 ## Architecture
 
 ```

@@ -34,6 +34,7 @@ One loop: **create link → lock funds → meet → inspect → release / cancel
 | File | Purpose |
 |---|---|
 | [`../README.md`](../README.md) | Review entry point: quick start, features, architecture, testing, deployment |
+| `IMPLEMENTATION-PLAN.md` | Authoritative plan: protocol facts with citations, phases, gates, validation matrix |
 | `README.md` | Documentation index (review docs vs working record) |
 | `architecture.md` | Components, data flow, Fiber interaction, constraints |
 | `getting-started.md` | Local setup (mock + testnet), environment, troubleshooting |
@@ -95,8 +96,10 @@ When something is unknown:
 
 - A seller can create a handoff link with an RUSD price and meetup window.
 - A buyer can open the link, create an order, and pay a **real testnet hold invoice**.
-- The order reaches `HELD` when `get_invoice = Received` **and** `get_payment = Inflight` or `Success` (the payer stays Inflight during a hold).
-- The buyer can release; the invoice settles; the seller is paid (or credited).
+- The order reaches `HELD` when `get_invoice = Received` (or `Paid`). The sender's payment status is
+  display-only (ADR-012).
+- The buyer can release; the invoice settles in the channel and the seller is credited. A payout to
+  the seller's own wallet is a separate phase (see `IMPLEMENTATION-PLAN.md` §5).
 - The buyer can cancel before release; the invoice cancels; funds return.
 - An expired unpaid invoice moves the order to `EXPIRED` and reopens the handoff.
 - The UI shows the real state and an "under the hood" Fiber panel.
