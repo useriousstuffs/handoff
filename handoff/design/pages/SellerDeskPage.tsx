@@ -46,7 +46,7 @@ const ACCEPTED_PHOTOS = ['image/jpeg', 'image/png', 'image/webp'];
 type PhotoDraft = { file: File; url: string };
 
 export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
-  const { handoffs, createHandoff } = useHandoffStore();
+  const { handoffs, createHandoff, assetLabel } = useHandoffStore();
 
   const [title, setTitle] = useState('');
   const [priceRusd, setPriceRusd] = useState('');
@@ -185,7 +185,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
           Create a handoff link
         </h1>
         <p className="text-sm sm:text-base text-[#383838]">
-          Set your RUSD price and public meetup details. Share the waybill link so the buyer locks funds before you leave home.
+          Set your {assetLabel} price and public meetup details. Share the waybill link so the buyer locks funds before you leave home.
         </p>
       </div>
 
@@ -207,7 +207,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                     Handoff link ready
                   </h2>
                   <p className="text-sm text-[#181818]">
-                    Send this link to your buyer. You will see “Funds secured, not captured” once they lock {createdItem.priceRusd} RUSD.
+                    Send this link to your buyer. You will see “Funds secured, not captured” once they lock {createdItem.priceRusd} {assetLabel}.
                   </p>
                 </div>
               </div>
@@ -218,7 +218,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                     {createdItem.title}
                   </div>
                   <div className="font-mono text-xs text-[#525252] tabular-nums">
-                    {createdItem.priceRusd} RUSD · {createdItem.meetupPlace}
+                    {createdItem.priceRusd} {assetLabel} · {createdItem.meetupPlace}
                   </div>
                 </div>
 
@@ -284,7 +284,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                     htmlFor="sell-price"
                     className="block text-sm font-bold text-[#181818]"
                   >
-                    Price (RUSD)
+                    Price ({assetLabel})
                   </label>
                   <div className="flex items-center gap-1">
                     {PRICE_PRESETS.map((preset) => (
@@ -316,7 +316,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                     className="w-full min-h-[44px] rounded-[12px] border border-[#CCCCCC] bg-white pl-3.5 pr-16 py-2.5 font-mono text-sm text-[#181818] placeholder:text-[#737373] tabular-nums focus:border-[#E04E00] focus-visible:outline-2 focus-visible:outline-[#9E3300]"
                   />
                   <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-[#525252]">
-                    RUSD
+                    {assetLabel}
                   </span>
                 </div>
                 {submittedAttempt && validation.errors.priceRusd && (
@@ -329,19 +329,19 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                   <div className="flex items-center justify-between text-[#525252]">
                     <span>Buyer locks</span>
                     <span className="font-mono tabular-nums text-[#181818]">
-                      {breakdown.valid ? `${breakdown.amountFormatted} RUSD` : '—'}
+                      {breakdown.valid ? `${breakdown.amountFormatted} ${assetLabel}` : '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[#525252]">
                     <span>1% seller fee (only on release)</span>
                     <span className="font-mono tabular-nums">
-                      {breakdown.valid ? `-${breakdown.feeFormatted} RUSD` : '—'}
+                      {breakdown.valid ? `-${breakdown.feeFormatted} ${assetLabel}` : '—'}
                     </span>
                   </div>
                   <div className="ledger-rule pt-1.5 flex items-center justify-between font-bold text-[#181818]">
                     <span>You receive on release</span>
                     <span className="font-mono tabular-nums text-[#0B6E3D]">
-                      {breakdown.valid ? `${breakdown.netFormatted} RUSD` : '—'}
+                      {breakdown.valid ? `${breakdown.netFormatted} ${assetLabel}` : '—'}
                     </span>
                   </div>
                 </div>
@@ -600,14 +600,14 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                     <div className="font-display text-2xl font-extrabold text-[#181818] tabular-nums">
                       {breakdown.valid ? breakdown.amountFormatted : '0'}
                     </div>
-                    <div className="font-mono text-xs font-bold text-[#525252]">RUSD</div>
+                    <div className="font-mono text-xs font-bold text-[#525252]">{assetLabel}</div>
                   </div>
                 </div>
               </div>
               <div className="waybill-perforation px-5 py-3.5 bg-[#F4F4F4] rounded-b-[20px] flex items-center justify-between text-xs text-[#525252]">
                 <span>Buyer locks first · Inspects at meetup</span>
                 <span className="font-mono font-bold text-[#0B6E3D] tabular-nums">
-                  {breakdown.valid ? `Net ${breakdown.netFormatted} RUSD` : '1% seller fee'}
+                  {breakdown.valid ? `Net ${breakdown.netFormatted} ${assetLabel}` : '1% seller fee'}
                 </span>
               </div>
             </div>

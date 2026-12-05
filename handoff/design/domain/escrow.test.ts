@@ -5,11 +5,53 @@ import {
   createOrderForHandoff,
   formatMeetupWindow,
   formatUtcDateTime,
+  getAssetLabel,
   getShortVerificationCode,
   getStatePresentation,
   isMeetupInPast,
+  setAssetLabel,
   validateHandoffDraft,
 } from './escrow';
+
+test('asset label defaults to RUSD and only accepts CKB or RUSD', () => {
+  setAssetLabel('RUSD');
+  assert.equal(getAssetLabel(), 'RUSD');
+
+  setAssetLabel('ckb');
+  assert.equal(getAssetLabel(), 'CKB');
+
+  setAssetLabel('DOGE');
+  assert.equal(getAssetLabel(), 'RUSD', 'unknown assets fall back to the designed ticker');
+
+  setAssetLabel('RUSD');
+});
+
+test('amount labels and hold invoices follow the configured asset', () => {
+  const previous = getAssetLabel();
+  try {
+    setAssetLabel('CKB');
+    const ckbOrder = createOrderForHandoff({ id: 'h-asset-ckb', priceRusd: '5' });
+    assert.equal(ckbOrder.amountRusd, '5');
+    assert.match(ckbOrder.invoice, /^fibt1ckb5q9[0-9a-f]{32}hold$/);
+
+    setAssetLabel('RUSD');
+    const rusdOrder = createOrderForHandoff({ id: 'h-asset-rusd', priceRusd: '5' });
+    assert.match(rusdOrder.invoice, /^fibt1rusd5q9[0-9a-f]{32}hold$/);
+
+    const heldCkb = getStatePresentation(
+      'RESERVED',
+      { ...ckbOrder, status: 'HELD', invoiceStatus: 'Received', paymentStatus: 'Inflight' },
+      '5'
+    );
+    assert.equal(heldCkb.primaryActionLabel, 'Release 5 RUSD to seller');
+    assert.ok(
+      !heldCkb.sellerSummary.includes('CKB'),
+      'labels are read at call time, so a RUSD hold does not keep a stale CKB label'
+    );
+  } finally {
+    setAssetLabel(previous);
+  }
+});
 
 test('calculateFeeBreakdown handles 5 RUSD and 1,000 RUSD accurately', () => {
   const five = calculateFeeBreakdown('5');

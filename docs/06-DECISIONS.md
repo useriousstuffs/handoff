@@ -176,6 +176,34 @@
   - The product thesis stays stablecoin escrow; the settlement asset on testnet is CKB.
   - `DEMO_ASSET=RUSD` remains supported and `npm run smoke:rusd` is ready, so switching back is a
     config change once the faucet works.
-  - The imported design labels amounts RUSD, so the demo must disclose the rail explicitly.
-    Asset-aware labels are tracked in `07-OPEN-QUESTIONS.md`.
+  - The imported design labels amounts RUSD. **Resolved 2026-12-05:** labels now follow
+    `DEMO_ASSET` through one source of truth hydrated from `GET /api/health`
+    (`evidence/2026-12-05-asset-guard.md`).
+
+---
+
+## ADR-016 — One asset per deployment, enforced at order time
+
+- **Date:** 2026-12-05
+- **Status:** accepted
+- **Decision:** Handoff serves **one settlement asset per deployment** (`DEMO_ASSET`) and
+  refuses (`409 CONFLICT`) to create an order for a listing stamped with a different asset.
+- **Context:** A Fiber payment is single-asset end to end. The docs state that the invoice
+  "contains the asset type" and that users "perform swaps when a channel path with sufficient
+  liquidity exists". The data model already stored `asset` on handoffs and orders, but
+  `createHandoff` stamped `DEMO_ASSET` while `createOrder` read `getAssetConfig()` and ignored
+  the stored value — so a dataset created under one config and served under another could
+  advertise one asset and settle another.
+- **Alternatives rejected:**
+  - *Buyer picks the asset.* Requires the seller (or an LP) to hold channels in every accepted
+    asset, plus swap semantics for the rest. Unverifiable here: RUSD cannot even be funded
+    (faucet error 26), so the picker would ship a dead option.
+  - *Swap-in-flight.* Correct long-term direction (the documented atomic-swap pattern is two hold
+    invoices sharing one payment hash), but it needs a market-making counterparty and a rate fixed
+    at lock time. Roadmap, not a UI change.
+- **Consequences:**
+  - `createOrder` calls `assertAssetMatchesConfig(handoff.asset, config.symbol)` before any RPC,
+    so a mismatch never mints an invoice (`lib/domain/orders.ts`).
+  - The mention of an asset picker in the roadmap is framed as multi-asset swap support, not as a
+    dropdown over assets the deployment cannot settle.
 

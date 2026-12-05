@@ -28,6 +28,7 @@ import type {
   SendPaymentParams,
 } from "@/lib/fiber/types";
 import { AppError, isPaymentSessionMissing } from "@/lib/http/errors";
+import type { AssetSymbol } from "@/lib/types";
 import { newId } from "@/lib/utils/ids";
 import { logger } from "@/lib/utils/logger";
 import { isPast, isoAfterSeconds } from "@/lib/utils/time";
@@ -52,6 +53,29 @@ function scriptFields(script: CkbScript | null): { udt_type_script?: CkbScript }
   return script ? { udt_type_script: script } : {};
 }
 
+/**
+ * A Fiber payment is single-asset from end to end: the invoice names one asset and
+ * every channel on the path must carry that same asset (fiber.world docs: "Users
+ * can transfer supported assets through payment channels and perform swaps when a
+ * channel path with sufficient liquidity exists"; the invoice "contains the asset
+ * type"). Handoff therefore pins one asset per deployment via `DEMO_ASSET`, and an
+ * order must never be created for a listing stamped with a different asset: the
+ * invoice would be issued in the configured asset while the listing advertises the
+ * stored one.
+ */
+export function assertAssetMatchesConfig(
+  handoffAsset: AssetSymbol,
+  configAsset: AssetSymbol,
+): void {
+  if (handoffAsset === configAsset) return;
+  throw new AppError(
+    "CONFLICT",
+    `This listing is priced in ${handoffAsset}, but this deployment settles ${configAsset}.`,
+    409,
+    { handoffAsset, configAsset },
+  );
+}
+
 export async function createOrder(handoffId: string, buyerLabel: string): Promise<Order> {
   const handoff = await getHandoff(handoffId);
   if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
@@ -61,6 +85,8 @@ export async function createOrder(handoffId: string, buyerLabel: string): Promis
 
   const env = getEnv();
   const asset = getAssetConfig();
+  // Fail before touching the node: a mismatched listing must not mint an invoice.
+  assertAssetMatchesConfig(handoff.asset, asset.symbol);
   const currency = await getInvoiceCurrency();
   const amount = parseUnits(handoff.price, asset.decimals);
   if (amount <= 0n) throw new AppError("VALIDATION_ERROR", "Price must be greater than zero", 400);

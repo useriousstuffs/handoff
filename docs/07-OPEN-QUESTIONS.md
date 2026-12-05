@@ -64,21 +64,31 @@ Ask in the Build on CKB Telegram or to the Fiber DevRel team:
 | 2026-12-03 | Release/cancel/expiry | All three paths pass | `npm run verify` + real E2E | Keep |
 | 2026-12-04 | RUSD faucet | Every claim fails with RUSD-contract error 26, even a 1 RUSD self-transfer | `evidence/2026-12-04-rusd-blocked.md` | Not usable |
 | 2026-12-04 | **Which asset for the demo?** | **Guidance: use the CKB faucet for now while RUSD is fixed** | Project guidance | **ADR-015 — demo on CKB** |
-| 2026-12-04 | Asset-aware UI labels | Should the RUSD ticker follow `DEMO_ASSET`? | Open | **Pending — see below** |
+| 2026-12-04 | Asset-aware UI labels | Should the ticker follow `DEMO_ASSET`? | Implemented | **Resolved — option 2, see below** |
+| 2026-12-05 | Buyer chooses the asset | "Lock whatever asset the buyer holds" | Fiber pays one asset end to end; swaps need liquid paths | **ADR-016 — one asset per deployment** |
 
-## Open decision — asset-aware labels
+## Resolved — asset-aware labels
 
-The imported design hardcodes **RUSD** in copy (`Lock 5 RUSD`, `Escrow sum`, hero stages,
-seller form, receipt). The demo settles in **CKB**. Two options:
+The imported design hardcoded **RUSD** in copy while the demo settles in **CKB**. Option 2 was
+implemented: the label comes from one source of truth (`getAssetLabel()` in
+`design/domain/escrow.ts`), hydrated from `GET /api/health` (`asset`, with `DEMO_ASSET` set by
+the deployment). The receipt now reads `0.5 CKB` on the CKB rail and `5 RUSD` on the RUSD rail.
 
-1. **Keep the design as-is** and disclose the rail in the video and the documentation
-   ("the hosted UI prices in RUSD; the testnet settlement asset is CKB until the Stable++ faucet
-   is restored"). Zero design drift; needs one clear sentence on camera.
-2. **Make the ticker asset-aware** (`DEMO_ASSET` → label), so the receipt reads `0.5 CKB` on the
-   CKB rail and `5 RUSD` on the RUSD rail. Honest out of the box, but touches ~40 strings across
-   `escrow.ts`, `SellerDeskPage`, `LandingPage`, `HandoffCard`, `EscrowReceiptCard`, `ProofDrawer`.
+The one claim that could not be made asset-neutral was the landing "RUSD = stable pricing" card:
+CKB is volatile, so it now renders asset-specific copy. Verified on the production build: zero
+`RUSD` occurrences on `/`, `/sell`, both handoff pages and `/matrix`, at 1440px and 390px, with
+no horizontal overflow (`evidence/2026-12-05-asset-guard.md`).
 
-Pending user decision; option 1 is the current state.
+---
+
+## Closed — buyer-selected asset
+
+Raised as a product idea: let the buyer lock whichever asset they already hold instead of a
+fixed one. Correct as an outcome, but it is a liquidity feature, not a dropdown. A Fiber
+payment is single-asset end to end, so "pay with what you hold" requires the *seller* to have
+channels in that asset, or a swap counterparty on a path with sufficient liquidity. Without
+that, an asset picker advertises options the deployment cannot settle. Decision and enforcement
+are recorded in ADR-016.
 
 ---
 

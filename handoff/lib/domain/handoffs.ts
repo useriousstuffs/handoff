@@ -25,6 +25,9 @@ export async function createHandoff(input: CreateHandoffInput): Promise<Handoff>
     title: input.title,
     description: input.description,
     price: input.price,
+    // Option A: one asset per deployment. Fiber payments are single-asset end to
+    // end, so the listing is stamped with the configured asset instead of trusting
+    // a client-supplied ticker. `createOrder` re-checks this before invoicing.
     asset: getEnv().demoAsset,
     ...(input.images && input.images.length > 0 ? { images: input.images } : {}),
     meetupStart: input.meetupStart,

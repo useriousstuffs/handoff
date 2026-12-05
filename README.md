@@ -91,7 +91,7 @@ community, not a broad consumer market.
 verify, and released only by the buyer's action. A hold invoice does exactly that: the payment is
 committed but not captured, the merchant can prove it is locked, and the buyer can cancel it until
 release. Fiber settles peer-to-peer, so the fee is small enough for a 1% seller fee to work on a
-5 RUSD trade as well as a 3,400 RUSD camera.
+small trade as well as a multi-thousand-unit camera.
 
 ---
 
@@ -110,6 +110,7 @@ release. Fiber settles peer-to-peer, so the fee is small enough for a 1% seller 
 | Expiry | Does nothing | An unpaid invoice expires; the order becomes `EXPIRED` and the listing re-opens. If the invoice races into `Received`, the order becomes `HELD` instead | Implemented |
 | State matrix | Visits `/matrix` | Documents every order, invoice and payment state with its recovery path | Implemented |
 | RUSD pricing | Runs with `DEMO_ASSET=RUSD` | UDT type script is passed through invoices and payments | Limited — real RUSD is blocked by the Stable++ faucet |
+| One asset per deployment | Runs with any `DEMO_ASSET` | The ticker and every amount label follow the configured asset; `createOrder` rejects a listing stamped with another asset (`409 CONFLICT`) before any invoice is minted | Implemented (ADR-016) |
 | Public relay routing | — | Multi-hop payments through public relays | Not implemented — needs a publicly reachable node |
 | Browser wallet | — | JoyID/CCC connection instead of the demo payer | Not implemented |
 | Seller payout | — | `payoutInvoice` is modelled but no API sets it | Not implemented |
@@ -448,6 +449,9 @@ Known limitations:
 - The real end-to-end scripts need two funded FNN nodes with an open channel and are not CI-safe.
 - There is no CI pipeline and no browser-test runner committed to the repository.
 - Multi-hop routing, RUSD and wallet connection cannot be tested end-to-end yet.
+- One settlement asset per deployment: a listing priced in another asset is refused at order time.
+  Letting the buyer pay with whatever they hold needs seller-side liquidity in that asset, or a swap
+  counterparty — see ADR-016 in [docs/06-DECISIONS.md](docs/06-DECISIONS.md).
 
 ---
 
@@ -484,6 +488,11 @@ None of the following is implemented:
    needs a browser Fiber node, a `/wss/` peer, funded channel liquidity and an announced merchant node.
    See [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md) §6 (W0-W3).
 4. Wire seller payouts through `payoutInvoice`, which is modelled but unused.
+5. Multi-asset settlement: let a buyer pay with the asset they hold. This is swap infrastructure, not
+   a currency dropdown. Fiber performs a swap only when a channel path has sufficient liquidity
+   (docs: "multi-asset payments and swaps … when a channel path with sufficient liquidity exists"),
+   and the documented atomic-swap pattern is two hold invoices sharing one payment hash. Handoff
+   would need a counterparty that quotes and funds the other leg before the escrow window closes.
 5. Replace the JSON store with a database, add idempotency keys and an append-only event log.
 6. Add email or Telegram notifications for "funds secured" and "release due".
 7. Add seller reputation and a path for the "not as described after release" case.

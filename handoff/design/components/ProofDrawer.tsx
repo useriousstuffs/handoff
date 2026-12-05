@@ -6,6 +6,7 @@ import {
   formatUtcDateTime,
 } from '../domain/escrow';
 import { CopyableField } from './CopyableField';
+import { useHandoffStore } from '../state/HandoffStore';
 
 interface ProofDrawerProps {
   order: EscrowOrder | null;
@@ -22,6 +23,7 @@ export function ProofDrawer({
   forceCopyFailure = false,
   defaultOpen = false,
 }: ProofDrawerProps) {
+  const { assetLabel } = useHandoffStore();
   const [open, setOpen] = useState(defaultOpen);
 
   return (
@@ -125,7 +127,7 @@ export function ProofDrawer({
               <div>
                 <dt className="text-[#525252]">Seller fee (1%)</dt>
                 <dd className="font-mono text-[#181818] mt-0.5 tabular-nums">
-                  {sellerFeeRusd} RUSD
+                  {sellerFeeRusd} {assetLabel}
                 </dd>
               </div>
             </dl>

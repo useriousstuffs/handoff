@@ -42,6 +42,7 @@ export function EscrowReceiptCard({
 }: EscrowReceiptCardProps) {
   const {
     demoMode,
+    assetLabel,
     demoWalletBalanceRusd,
     isBusyId,
     busyActionLabel,
@@ -248,7 +249,7 @@ export function EscrowReceiptCard({
               <span>Ticket #{tableCode}</span>
             </div>
             <div className="font-display text-2xl font-extrabold tabular-nums">
-              {breakdown.amountFormatted} RUSD SECURED
+              {breakdown.amountFormatted} {assetLabel} SECURED
             </div>
             <div className="text-xs text-[#E6F8EE]">
               Held on Fiber testnet escrow. Not yet released. Buyer inspects item first.
@@ -276,7 +277,7 @@ export function EscrowReceiptCard({
                 {breakdown.amountFormatted}
               </span>{' '}
               <span className="font-mono text-sm font-bold text-[#525252]">
-                RUSD
+                {assetLabel}
               </span>
             </div>
           </div>
@@ -285,13 +286,13 @@ export function EscrowReceiptCard({
             <div className="flex items-center justify-between text-[#525252]">
               <span>1% seller fee (paid on release)</span>
               <span className="font-mono tabular-nums">
-                {breakdown.feeFormatted} RUSD
+                {breakdown.feeFormatted} {assetLabel}
               </span>
             </div>
             <div className="flex items-center justify-between text-[#181818] font-bold">
               <span>Seller receives on release</span>
               <span className="font-mono tabular-nums">
-                {breakdown.netFormatted} RUSD
+                {breakdown.netFormatted} {assetLabel}
               </span>
             </div>
           </div>
@@ -317,7 +318,7 @@ export function EscrowReceiptCard({
                 {demoMode ? (
                   <span className="inline-flex items-center gap-1.5 font-semibold text-[#181818]">
                     <Wallet className="w-3.5 h-3.5 text-[#9E3300]" aria-hidden="true" />
-                    <span>Demo wallet: {demoWalletBalanceRusd} RUSD</span>
+                    <span>Demo wallet: {demoWalletBalanceRusd} {assetLabel}</span>
                   </span>
                 ) : (
                   <span>Simulated demo wallet is off</span>
@@ -422,7 +423,7 @@ export function EscrowReceiptCard({
                 </span>
               ) : handoff.order?.status === 'RELEASED' ? (
                 <span>
-                  Settlement complete. {breakdown.netFormatted} RUSD was released to the seller.
+                  Settlement complete. {breakdown.netFormatted} {assetLabel} was released to the seller.
                 </span>
               ) : (
                 <span>
@@ -455,10 +456,10 @@ export function EscrowReceiptCard({
               >
                 <div className="space-y-1">
                   <div className="text-sm font-bold text-[#181818]">
-                    Confirm final release of {breakdown.amountFormatted} RUSD
+                    Confirm final release of {breakdown.amountFormatted} {assetLabel}
                   </div>
                   <p className="text-xs leading-relaxed text-[#454545]">
-                    Release is final and sends {breakdown.netFormatted} RUSD to the seller immediately. Only confirm after inspecting the item.
+                    Release is final and sends {breakdown.netFormatted} {assetLabel} to the seller immediately. Only confirm after inspecting the item.
                   </p>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2">

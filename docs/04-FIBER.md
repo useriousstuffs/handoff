@@ -42,6 +42,12 @@ Explorer: `https://explorer.nervos.org/aggron` · Dashboard: `https://dashboard.
 - CKB also has 8 decimals (shannons: `1 CKB = 100_000_000`). Verified on-chain: the 500 CKB
   channel funded `0xba43b7400 = 50,000,000,000` shannons.
 - `Hash256` = 32-byte, `0x`-prefixed hex.
+- **One asset per deployment.** A Fiber payment is single-asset end to end: the invoice
+  "contains the asset type" and a sender can only route it over channels funded in that
+  asset (swaps need "a channel path with sufficient liquidity"). Handoff therefore pins the
+  asset with `DEMO_ASSET` and enforces it in `createOrder` (`assertAssetMatchesConfig`):
+  a listing stamped with another asset gets `409 CONFLICT`, never an invoice.
+  See `evidence/2026-12-05-asset-guard.md`.
 - **Do not hardcode the RUSD script.** Copy the exact JSON from the v0.10.1 testnet config or the official RUSD tutorial. Mock mode uses a clearly fake placeholder.
 
 ### Units verified against the v0.10.1 docs

@@ -60,6 +60,10 @@ flowchart TB
 2. **Create listing** — `POST /api/handoffs` validates with Zod (2-6 photo references required),
    stores a handoff, returns the id.
 3. **Create order** — `POST /api/handoffs/:id/orders`:
+   - refuses the request with `409 CONFLICT` when the listing's stored asset differs from the
+     deployment's configured asset (`assertAssetMatchesConfig`), *before* any RPC call. Fiber
+     settles one asset per payment, so an invoice can never be issued for a listing the
+     deployment has no channels for;
    - reads the configured asset (CKB or RUSD), parses the price to integer base units;
    - generates a 32-byte **preimage** and `sha256(preimage)` as the payment hash;
    - calls Fiber `new_invoice` with `payment_hash` (this is what makes it a *hold* invoice),

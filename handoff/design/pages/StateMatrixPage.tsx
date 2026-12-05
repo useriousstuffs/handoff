@@ -158,12 +158,13 @@ const EDGE_CASE_ROWS: Array<{
   },
   {
     id: 'dust-amount',
-    title: 'Extreme micro-amount (0.00000001 RUSD)',
+    title: 'Extreme micro-amount (8 decimals)',
     scenario: 'NONE',
     targetHandoffId: 'h-edge-dust',
     handoffStatus: 'RESERVED',
     orderStatus: 'HELD',
-    behavior: 'BigInt 8-decimal precision math preserves exact RUSD and fee rounding without NaN.',
+    behavior:
+      'BigInt 8-decimal precision math preserves exact amount and fee rounding without NaN.',
   },
   {
     id: 'long-and-past',
@@ -177,7 +178,8 @@ const EDGE_CASE_ROWS: Array<{
 ];
 
 export function StateMatrixPage({ onNavigate }: StateMatrixPageProps) {
-  const { demoMode, setDemoMode, applyMatrixState, resetDemoData } = useHandoffStore();
+  const { demoMode, setDemoMode, applyMatrixState, resetDemoData, assetLabel } =
+    useHandoffStore();
   const [activeTab, setActiveTab] = useState<MatrixTab>('matrix');
 
   const inspectRow = (row: {
@@ -446,7 +448,7 @@ export function StateMatrixPage({ onNavigate }: StateMatrixPageProps) {
                 <div className="space-y-2.5">
                   {(
                     [
-                      { tone: 'amber', label: 'Awaiting 5 RUSD lock' },
+                      { tone: 'amber', label: `Awaiting 5 ${assetLabel} lock` },
                       { tone: 'mint', label: 'Funds secured in escrow.' },
                       { tone: 'blue', label: 'Released to seller.' },
                       { tone: 'neutral', label: 'Refunded.' },
@@ -470,7 +472,7 @@ export function StateMatrixPage({ onNavigate }: StateMatrixPageProps) {
                 <EscrowProgressRail step={2} tone="mint" />
                 <CopyableField
                   label="Sample hold invoice"
-                  value="fibt1rusd5q94a8f10b9e2c7d881920a3fhold"
+                  value={`fibt1${assetLabel.toLowerCase()}5q94a8f10b9e2c7d881920a3fhold`}
                   accessibleName="Copy sample hold invoice"
                 />
               </div>
@@ -495,19 +497,19 @@ export function StateMatrixPage({ onNavigate }: StateMatrixPageProps) {
               {
                 time: '0:25 – 1:05',
                 viewport: '390px Seller Desk (/sell)',
-                action: 'Create a 5 RUSD item with live ticket preview; verify 1% fee (0.05 RUSD) & 4.95 RUSD net.',
+                action: `Create a 5 ${assetLabel} item with live ticket preview; verify 1% fee (0.05 ${assetLabel}) & 4.95 ${assetLabel} net.`,
                 proof: 'Seller link created under 60s; tap Copy link & Preview as buyer.',
               },
               {
                 time: '1:05 – 1:55',
                 viewport: '390px Buyer Checkout (/h/:id)',
-                action: 'Tap Lock 5 RUSD -> Pay with demo wallet -> Funds secured. Show Table Pass & Seller view.',
+                action: `Tap Lock 5 ${assetLabel} -> Pay with demo wallet -> Funds secured. Show Table Pass & Seller view.`,
                 proof: 'Seller sees “Funds secured, not captured”; open Under the hood proof receipt.',
               },
               {
                 time: '1:55 – 2:30',
                 viewport: '390px Final Release (/h/:id)',
-                action: 'Check off inspection checklist -> tap Release 5 RUSD -> confirm finality dialog.',
+                action: `Check off inspection checklist -> tap Release 5 ${assetLabel} -> confirm finality dialog.`,
                 proof: 'Transitions to Blue SOLD / Paid / Success state with final receipt.',
               },
               {

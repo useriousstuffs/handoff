@@ -1,5 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { ErrorScenario, HandoffItem, createOrderForHandoff } from '../domain/escrow';
+import {
+  ErrorScenario,
+  HandoffItem,
+  createOrderForHandoff,
+  getAssetLabel,
+  setAssetLabel,
+} from '../domain/escrow';
 import { EDGE_CASE_HANDOFFS, SEED_HANDOFFS } from '../data/seedHandoffs';
 import {
   cancelOrderApi,
@@ -23,6 +29,7 @@ interface PersistedState {
 interface HandoffContextValue {
   handoffs: HandoffItem[];
   demoMode: boolean;
+  assetLabel: string;
   demoWalletBalanceRusd: string;
   isBusyId: string | null;
   busyActionLabel: string | null;
@@ -98,6 +105,8 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PersistedState>(() => loadInitialState());
   const [isBusyId, setIsBusyId] = useState<string | null>(null);
   const [busyActionLabel, setBusyActionLabel] = useState<string | null>(null);
+  // Ticker for amounts; hydrated from the node's configured asset.
+  const [assetLabel, setAssetLabelState] = useState(getAssetLabel());
 
   // Persist to localStorage
   useEffect(() => {
@@ -108,15 +117,23 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state]);
 
-  // The payer affordance is a server capability, not a client preference: hydrate
-  // it so a deployment with DEMO_PAYER=false shows the external-wallet flow.
+  // The payer affordance and the amount ticker are server capabilities, not
+  // client preferences: hydrate both so a deployment with DEMO_PAYER=false shows
+  // the external-wallet flow, and DEMO_ASSET=CKB labels amounts in CKB. This uses
+  // /api/health because asset/demo flags are config and must survive a node outage.
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/fiber/status', { cache: 'no-store' })
+    fetch('/api/health', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { data?: { demoPayer?: boolean } } | null) => {
+      .then((payload: { data?: { demoPayer?: boolean; asset?: string } } | null) => {
         const demoPayer = payload?.data?.demoPayer;
-        if (cancelled || typeof demoPayer !== 'boolean') return;
+        const asset = payload?.data?.asset;
+        if (cancelled) return;
+        if (typeof asset === 'string') {
+          setAssetLabel(asset);
+          setAssetLabelState(getAssetLabel());
+        }
+        if (typeof demoPayer !== 'boolean') return;
         setState((prev) =>
           prev.demoMode === demoPayer ? prev : { ...prev, demoMode: demoPayer }
         );
@@ -230,7 +247,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
       const target = getHandoff(handoffId);
       if (!target?.order) return;
       setIsBusyId(handoffId);
-      setBusyActionLabel('Locking RUSD in Fiber hold…');
+      setBusyActionLabel(`Locking ${getAssetLabel()} in Fiber hold…`);
       try {
         const order = await payOrderApi(target.order.id);
         upsertHandoff({ ...target, status: 'RESERVED', order });
@@ -274,7 +291,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
       const target = getHandoff(handoffId);
       if (!target?.order) return;
       setIsBusyId(handoffId);
-      setBusyActionLabel('Cancelling hold & returning RUSD…');
+      setBusyActionLabel(`Cancelling hold & returning ${getAssetLabel()}…`);
       try {
         const order = await cancelOrderApi(target.order.id);
         upsertHandoff({ ...target, status: 'OPEN', order });
@@ -428,6 +445,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
       value={{
         handoffs: state.handoffs,
         demoMode: state.demoMode,
+        assetLabel,
         demoWalletBalanceRusd: state.demoWalletBalanceRusd,
         isBusyId,
         busyActionLabel,

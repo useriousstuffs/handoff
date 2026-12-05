@@ -14,7 +14,7 @@ interface LandingPageProps {
 type FilterTab = 'ALL' | 'OPEN' | 'RESERVED' | 'SOLD';
 type HeroStage = 'LOCK' | 'INSPECT' | 'RELEASE' | 'CANCEL';
 
-const HERO_STAGES: Record<
+function buildHeroStages(assetLabel: string): Record<
   HeroStage,
   {
     tab: string;
@@ -22,11 +22,12 @@ const HERO_STAGES: Record<
     buyerText: string;
     sellerText: string;
   }
-> = {
+> {
+  return {
   LOCK: {
     tab: '01. Lock',
     tone: 'amber',
-    buyerText: 'Locks 5 RUSD in a 24h hold invoice. Money has not gone to the seller.',
+    buyerText: `Locks 5 ${assetLabel} in a 24h hold invoice. Money has not gone to the seller.`,
     sellerText: 'Sees hold created. Waits for lock confirmation before leaving for meetup.',
   },
   INSPECT: {
@@ -39,7 +40,7 @@ const HERO_STAGES: Record<
     tab: '03. Release',
     tone: 'blue',
     buyerText: 'Taps Release and confirms finality. Settlement clears in seconds.',
-    sellerText: 'Receives 4.95 RUSD net (1% seller fee) immediately on release.',
+    sellerText: `Receives 4.95 ${assetLabel} net (1% seller fee) immediately on release.`,
   },
   CANCEL: {
     tab: 'Cancel',
@@ -47,10 +48,11 @@ const HERO_STAGES: Record<
     buyerText: 'Deal fell through? Taps Cancel and refund—100% returns without a ticket.',
     sellerText: 'Sees hold closed cleanly; listing re-opens for the next buyer.',
   },
-};
+  };
+}
 
 export function LandingPage({ onNavigate }: LandingPageProps) {
-  const { handoffs } = useHandoffStore();
+  const { handoffs, assetLabel } = useHandoffStore();
   const [filter, setFilter] = useState<FilterTab>('ALL');
   const [heroStage, setHeroStage] = useState<HeroStage>('INSPECT');
 
@@ -71,7 +73,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
     ? calculateFeeBreakdown(featured.priceRusd)
     : null;
 
-  const stageInfo = HERO_STAGES[heroStage];
+  const stageInfo = buildHeroStages(assetLabel)[heroStage];
+  const heroStages = buildHeroStages(assetLabel);
   const stageStyle = TONE_STYLES[stageInfo.tone];
 
   return (
@@ -127,7 +130,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                   Inspect first. Pay safe.
                 </h1>
                 <p className="text-base sm:text-lg leading-relaxed text-[#383838] max-w-[54ch]">
-                  Escrow for in-person resale. Lock RUSD in a Fiber hold invoice before you meet, verify the item in person, then release the funds—or cancel and take the money back.
+                  Escrow for in-person resale. Lock {assetLabel} in a Fiber hold invoice before you meet, verify the item in person, then release the funds—or cancel and take the money back.
                 </p>
               </div>
 
@@ -147,7 +150,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                     className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-[14px] bg-white px-6 py-3 text-sm font-bold text-[#181818] shadow-[0_2px_10px_rgba(0,0,0,0.08)] hover:bg-[#F3F3F3] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#9E3300]"
                   >
                     <Lock className="w-4 h-4 text-[#9E3300]" aria-hidden="true" />
-                    <span>Try {featuredBreakdown?.amountFormatted} RUSD live demo</span>
+                    <span>Try {featuredBreakdown?.amountFormatted} {assetLabel} live demo</span>
                   </button>
                 )}
               </div>
@@ -164,7 +167,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                   aria-label="Preview escrow stage"
                   className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto items-center gap-1 rounded-[10px] bg-[#ECECEC] p-1"
                 >
-                  {(Object.keys(HERO_STAGES) as HeroStage[]).map((key) => (
+                  {(Object.keys(heroStages) as HeroStage[]).map((key) => (
                     <button
                       key={key}
                       type="button"
@@ -177,7 +180,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                           : 'text-[#525252] hover:text-[#181818]'
                       }`}
                     >
-                      {HERO_STAGES[key].tab}
+                      {heroStages[key].tab}
                     </button>
                   ))}
                 </div>
@@ -356,7 +359,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 Reserve with a hold
               </h3>
               <p className="text-sm leading-relaxed text-[#454545]">
-                The buyer locks RUSD in a hold invoice before leaving home. Funds are reserved in escrow—not sent to the seller.
+                The buyer locks {assetLabel} in a hold invoice before leaving home. Funds are reserved in escrow—not sent to the seller.
               </p>
             </div>
 
@@ -408,7 +411,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 Hold invoice = funds locked, not captured
               </h3>
               <p className="text-sm leading-relaxed text-[#454545]">
-                A hold invoice freezes the buyer’s RUSD in transit until the preimage is settled. The seller knows the buyer actually has the money before driving across town—and the buyer can still cancel cleanly if the item isn’t as described.
+                A hold invoice freezes the buyer’s {assetLabel} in transit until the preimage is settled. The seller knows the buyer actually has the money before driving across town—and the buyer can still cancel cleanly if the item isn’t as described.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -419,13 +422,17 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
           <div className="lg:col-span-3 rounded-[20px] bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.05)] space-y-2">
             <div className="font-condensed text-xs font-extrabold uppercase tracking-wider text-[#1842B6]">
-              Stable unit
+              {assetLabel === 'CKB' ? 'Settles in CKB' : 'Stable unit'}
             </div>
             <h3 className="font-display text-lg font-bold text-[#181818]">
-              RUSD = stable pricing
+              {assetLabel === 'CKB'
+                ? 'CKB = same unit as the network'
+                : 'RUSD = stable pricing'}
             </h3>
             <p className="text-sm leading-relaxed text-[#454545]">
-              Price hardware, cameras, or phones in RUSD without watching volatile quotes shift during your commute to the meetup spot.
+              {assetLabel === 'CKB'
+                ? 'The price is denominated in CKB, the native asset of Nervos CKB, so the escrow never needs a bridge or a swap before it settles.'
+                : 'Price hardware, cameras, or phones in RUSD without watching volatile quotes shift during your commute to the meetup spot.'}
             </p>
           </div>
 
@@ -437,7 +444,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               1% works even on $5
             </h3>
             <p className="text-sm leading-relaxed text-[#454545]">
-              Payment channel routing costs fractions of a cent, so a flat 1% seller fee works equally well on a 5 RUSD trade or a 3,400 RUSD Leica.
+              Payment channel routing costs fractions of a cent, so a flat 1% seller fee works equally well on a 5 {assetLabel} trade or a 3,400 {assetLabel} Leica.
             </p>
           </div>
         </div>

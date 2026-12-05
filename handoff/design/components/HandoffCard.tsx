@@ -8,6 +8,7 @@ import {
   getStatePresentation,
 } from '../domain/escrow';
 import { StatusLabel, TONE_STYLES } from './StatusIndicator';
+import { useHandoffStore } from '../state/HandoffStore';
 
 interface HandoffCardProps {
   handoff: HandoffItem;
@@ -20,6 +21,7 @@ export function HandoffCard({
   onOpen,
   variant = 'grid',
 }: HandoffCardProps) {
+  const { assetLabel } = useHandoffStore();
   const [imgFailed, setImgFailed] = useState(false);
   const breakdown = calculateFeeBreakdown(handoff.priceRusd);
   const presentation = getStatePresentation(
@@ -58,10 +60,10 @@ export function HandoffCard({
           <div className="text-right">
             <div className="font-display text-lg font-extrabold text-[#181818] tabular-nums">
               {breakdown.amountFormatted}{' '}
-              <span className="font-mono text-xs font-medium text-[#525252]">RUSD</span>
+              <span className="font-mono text-xs font-medium text-[#525252]">{assetLabel}</span>
             </div>
             <div className="font-mono text-xs text-[#525252] tabular-nums">
-              Net {breakdown.netFormatted} RUSD
+              Net {breakdown.netFormatted} {assetLabel}
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-[#9E3300]" aria-hidden="true" />
@@ -105,7 +107,7 @@ export function HandoffCard({
         {/* Price Sticker in Bottom-Right */}
         <span className="absolute bottom-3 right-3 inline-flex items-baseline gap-1 rounded-[10px] bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#181818] shadow-md tabular-nums">
           <span>{breakdown.amountFormatted}</span>
-          <span className="text-[11px] text-[#525252]">RUSD</span>
+          <span className="text-[11px] text-[#525252]">{assetLabel}</span>
         </span>
       </div>
 

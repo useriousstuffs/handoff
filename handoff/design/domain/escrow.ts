@@ -80,7 +80,21 @@ export interface FeeBreakdown {
   netFormatted: string;
 }
 
-const SCALE = 100_000_000n; // 8 decimal places (down to 0.00000001 RUSD)
+/**
+ * Ticker shown next to amounts. Defaults to RUSD (the design's asset) and is
+ * switched to the runtime asset from /api/fiber/status (CKB on the demo rail).
+ */
+let assetLabel = 'RUSD';
+
+export function setAssetLabel(label: string): void {
+  assetLabel = label.trim().toUpperCase() === 'CKB' ? 'CKB' : 'RUSD';
+}
+
+export function getAssetLabel(): string {
+  return assetLabel;
+}
+
+const SCALE = 100_000_000n; // 8 decimal places (down to 0.00000001 of the asset)
 
 export function parseRusdToUnits(input: string): bigint | null {
   const cleaned = input.replace(/,/g, '').trim();
@@ -233,9 +247,9 @@ export function validateHandoffDraft(
 
   const units = parseRusdToUnits(draft.priceRusd);
   if (units === null || units <= 0n) {
-    errors.priceRusd = 'Enter a valid RUSD amount greater than 0.';
+    errors.priceRusd = `Enter a valid ${assetLabel} amount greater than 0.`;
   } else if (units > 1_000_000n * SCALE) {
-    errors.priceRusd = 'Testnet handoffs are capped at 1,000,000 RUSD.';
+    errors.priceRusd = `Testnet handoffs are capped at 1,000,000 ${assetLabel}.`;
   }
 
   if (!draft.meetupPlace.trim()) {
@@ -333,7 +347,7 @@ export function getStatePresentation(
       handoffBadge: 'Open',
       orderHeadline: 'Not enough liquidity to lock funds right now.',
       buyerSummary:
-        `The demo channel cannot route ${amountFormatted} RUSD for a 24h hold right now.`,
+        `The demo channel cannot route ${amountFormatted} ${assetLabel} for a 24h hold right now.`,
       sellerSummary: 'Buyer attempted to lock funds, but channel liquidity was insufficient.',
       primaryActionLabel: 'Retry hold',
       secondaryActionLabel: 'Copy invoice for external wallet',
@@ -359,7 +373,7 @@ export function getStatePresentation(
         'Your funds are still safely locked in the hold invoice. Retry releasing to complete payout.',
       sellerSummary:
         'Buyer triggered release, but settlement confirmation did not finish yet.',
-      primaryActionLabel: `Retry release ${amountFormatted} RUSD`,
+      primaryActionLabel: `Retry release ${amountFormatted} ${assetLabel}`,
       secondaryActionLabel: 'Refresh status',
       recoveryActionLabel: 'Cancel and refund',
       safetyNote: 'Funds remain secured in escrow until settlement completes.',
@@ -367,7 +381,7 @@ export function getStatePresentation(
       technicalPairLabel: 'Invoice: Received · Payment: Inflight',
       proofSteps: [
         { label: 'Payment request', state: 'complete', detail: 'Hold invoice accepted' },
-        { label: 'Funds received', state: 'complete', detail: `${amountFormatted} RUSD locked` },
+        { label: 'Funds received', state: 'complete', detail: `${amountFormatted} ${assetLabel} locked` },
         { label: 'Payment in flight', state: 'failed', detail: 'Settlement retry required' },
         { label: 'Settlement released', state: 'pending', detail: 'Awaiting retry' },
       ],
@@ -404,7 +418,7 @@ export function getStatePresentation(
       handoffBadge: 'Reserved',
       orderHeadline: 'Payout pending settlement.',
       buyerSummary:
-        `Release was submitted for ${amountFormatted} RUSD. Waiting for final Fiber confirmation.`,
+        `Release was submitted for ${amountFormatted} ${assetLabel}. Waiting for final Fiber confirmation.`,
       sellerSummary:
         'Release submitted. Payout is routing to your destination and should settle in seconds.',
       primaryActionLabel: 'Check settlement status',
@@ -415,7 +429,7 @@ export function getStatePresentation(
       technicalPairLabel: 'Invoice: Received · Payment: Inflight',
       proofSteps: [
         { label: 'Payment request', state: 'complete', detail: 'Hold invoice accepted' },
-        { label: 'Funds received', state: 'complete', detail: `${amountFormatted} RUSD locked` },
+        { label: 'Funds received', state: 'complete', detail: `${amountFormatted} ${assetLabel} locked` },
         { label: 'Payment in flight', state: 'active', detail: 'Payout routing to seller' },
         { label: 'Settlement released', state: 'pending', detail: 'Confirming finality' },
       ],
@@ -449,12 +463,12 @@ export function getStatePresentation(
     return {
       tone: 'amber',
       handoffBadge: 'Open',
-      orderHeadline: `Lock ${amountFormatted} RUSD to reserve`,
+      orderHeadline: `Lock ${amountFormatted} ${assetLabel} to reserve`,
       buyerSummary:
         'You are not sending money yet. Funds stay locked in escrow and only move when you release them.',
       sellerSummary:
         'Waiting for a buyer to lock funds in a hold invoice before you meet.',
-      primaryActionLabel: `Lock ${amountFormatted} RUSD`,
+      primaryActionLabel: `Lock ${amountFormatted} ${assetLabel}`,
       secondaryActionLabel: null,
       recoveryActionLabel: null,
       safetyNote: 'Cancel any time before release to return 100% of your funds.',
@@ -475,7 +489,7 @@ export function getStatePresentation(
       handoffBadge: 'Open',
       orderHeadline: 'Hold window expired.',
       buyerSummary:
-        'This hold invoice timed out before funds were locked. No RUSD was taken.',
+        `This hold invoice timed out before funds were locked. No ${assetLabel} was taken.`,
       sellerSummary: 'The previous hold expired without payment. Listing is open again.',
       primaryActionLabel: 'Create a new hold',
       secondaryActionLabel: null,
@@ -497,7 +511,7 @@ export function getStatePresentation(
       return {
         tone: 'amber',
         handoffBadge: 'Open',
-        orderHeadline: `Awaiting ${amountFormatted} RUSD lock`,
+        orderHeadline: `Awaiting ${amountFormatted} ${assetLabel} lock`,
         buyerSummary:
           'You are not sending money to the seller yet. Pay the hold invoice so funds lock safely until you inspect.',
         sellerSummary:
@@ -524,10 +538,10 @@ export function getStatePresentation(
         handoffBadge: 'Reserved',
         orderHeadline: 'Funds secured in escrow.',
         buyerSummary:
-          `${amountFormatted} RUSD is locked—not sent to the seller. Meet, inspect the item, then release or cancel.`,
+          `${amountFormatted} ${assetLabel} is locked—not sent to the seller. Meet, inspect the item, then release or cancel.`,
         sellerSummary:
-          `Funds secured, not captured. ${amountFormatted} RUSD is locked by the buyer. Meet to inspect; funds release after buyer confirms.`,
-        primaryActionLabel: `Release ${amountFormatted} RUSD to seller`,
+          `Funds secured, not captured. ${amountFormatted} ${assetLabel} is locked by the buyer. Meet to inspect; funds release after buyer confirms.`,
+        primaryActionLabel: `Release ${amountFormatted} ${assetLabel} to seller`,
         secondaryActionLabel: 'Cancel and refund',
         recoveryActionLabel: null,
         safetyNote: 'Release is final. Cancel returns the locked funds to you.',
@@ -535,7 +549,7 @@ export function getStatePresentation(
         technicalPairLabel: `Invoice: ${order.invoiceStatus} · Payment: ${order.paymentStatus}`,
         proofSteps: [
           { label: 'Payment request', state: 'complete', detail: 'Hold invoice accepted' },
-          { label: 'Funds received', state: 'complete', detail: `${amountFormatted} RUSD held in escrow` },
+          { label: 'Funds received', state: 'complete', detail: `${amountFormatted} ${assetLabel} held in escrow` },
           { label: 'Payment in flight', state: 'active', detail: 'Held pending buyer inspection' },
           { label: 'Settlement released', state: 'pending', detail: 'Awaiting release or cancel' },
         ],
@@ -547,9 +561,9 @@ export function getStatePresentation(
         handoffBadge: 'Sold',
         orderHeadline: 'Released to seller.',
         buyerSummary:
-          `Final settlement complete. ${amountFormatted} RUSD was released to the seller.`,
+          `Final settlement complete. ${amountFormatted} ${assetLabel} was released to the seller.`,
         sellerSummary:
-          `Payment settled. ${order.netToSellerRusd} RUSD net released after 1% seller fee.`,
+          `Payment settled. ${order.netToSellerRusd} ${assetLabel} net released after 1% seller fee.`,
         primaryActionLabel: null,
         secondaryActionLabel: null,
         recoveryActionLabel: null,
@@ -558,7 +572,7 @@ export function getStatePresentation(
         technicalPairLabel: `Invoice: ${order.invoiceStatus} · Payment: ${order.paymentStatus}`,
         proofSteps: [
           { label: 'Payment request', state: 'complete', detail: 'Hold invoice accepted' },
-          { label: 'Funds received', state: 'complete', detail: `${amountFormatted} RUSD locked` },
+          { label: 'Funds received', state: 'complete', detail: `${amountFormatted} ${assetLabel} locked` },
           { label: 'Payment in flight', state: 'complete', detail: 'Settlement verified' },
           { label: 'Settlement released', state: 'complete', detail: 'Final payout settled' },
         ],
@@ -570,7 +584,7 @@ export function getStatePresentation(
         handoffBadge: 'Open',
         orderHeadline: 'Refunded.',
         buyerSummary:
-          `${amountFormatted} RUSD was returned to your wallet. No seller fee was charged.`,
+          `${amountFormatted} ${assetLabel} was returned to your wallet. No seller fee was charged.`,
         sellerSummary:
           'The buyer cancelled the hold and funds were returned. You can keep the listing open.',
         primaryActionLabel: 'Create a new hold',
@@ -629,7 +643,7 @@ export function createOrderForHandoff(
     status: 'AWAITING_PAYMENT',
     invoiceStatus: 'Open',
     paymentStatus: 'Created',
-    invoice: `fibt1rusd${breakdown.amountFormatted.replace(/,/g, '')}q9${invoiceBody}hold`,
+    invoice: `fibt1${assetLabel.toLowerCase()}${breakdown.amountFormatted.replace(/,/g, '')}q9${invoiceBody}hold`,
     paymentHash: hash,
     amountRusd: breakdown.amountFormatted,
     sellerFeeRusd: breakdown.feeFormatted,
