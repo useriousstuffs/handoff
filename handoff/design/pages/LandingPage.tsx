@@ -550,8 +550,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             </h3>
             <p className="text-sm leading-relaxed text-[#454545]">
               Channel routing costs fractions of a cent, so the flat {feeBps / 100}% seller fee holds
-              on a 5 {assetLabel} trade — and metering reuses it: one unit, one payment, no invoice
-              per tick.
+              on a 5 {assetLabel} escrow release. Metering pays the full price per unit with no
+              invoice per tick — and no platform fee.
             </p>
           </div>
         </div>

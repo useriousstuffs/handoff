@@ -35,11 +35,41 @@ MARKETING=PASS
 The `Meter` tab was clicked, and the copy changed to the meter text — the check is on the
 rendered DOM, not the source.
 
-## Screenshots
+## Rent it page (`/rent`)
 
-`docs/screenshots/landing-desktop.png` and `landing-mobile.png` were regenerated from this
-build; the mobile capture shows the Meter tab wrapping onto its own row and the hero text
-still fitting 390 px without horizontal overflow.
+The nav gained a real destination rather than a scroll anchor. `/rent` is meter-first:
+
+- hero states the promise and the two CTAs (open a listing to meter, or list something for
+  rent);
+- a **"Meter maths · live listing"** card reads the first open listing and shows price per
+  unit, four units, **platform fee on metered units: 0**, and the escrow-only fee — because
+  metered ticks pay the full listing price and the 1% fee applies only when a buyer releases
+  an escrow hold;
+- **How a meter settles** — authorise units, one payment per unit (one tick in flight),
+  stop or hit the cap with nothing to refund;
+- **Available to rent** lists open listings with the standard card;
+- **What metering does not do** states the limits: no per-minute clock, ticks irreversible,
+  a sold listing cannot be metered, and the renter side is a platform node on testnet.
+
+TopBar carries "Rent it" for desktop and mobile, with the active underline; nav spacing was
+tightened (`gap-4 lg:gap-7`, `text-[13px] lg:text-[14px]`) so five items still fit at 768 px.
+
+## Browser check for the rent page
+
+```
+{
+  "navVisible": true, "navigated": true, "headline": true, "howItWorks": true,
+  "listings": true, "zeroFeeOnMeter": true, "limitsSection": true, "noOverflow": true,
+  "overflowByWidth": { "390": false, "768": false, "1024": false, "1440": false },
+  "mobileOverflow": false
+}
+RENT=PASS
+```
+
+The probe clicks the nav link, waits for `/rent`, and asserts the copy. Screenshots:
+[`rent-desktop.png`](../screenshots/rent-desktop.png),
+[`rent-mobile.png`](../screenshots/rent-mobile.png). The demo database was re-seeded before
+capturing so the page features a showcase listing rather than a leftover E2E record.
 
 ## Regression
 

@@ -62,10 +62,10 @@ export function TopBar({ currentPath, onNavigate }: TopBarProps) {
           <span>Handoff</span>
         </a>
 
-        {/* Zone 2: 4 concise single-line navigation links */}
+        {/* Zone 2: concise single-line navigation links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-7 font-sans text-[14px] font-semibold tracking-[0.005em] text-[#3F3F3F]"
+          className="hidden md:flex items-center gap-4 lg:gap-7 font-sans text-[13px] lg:text-[14px] font-semibold tracking-[0.005em] text-[#3F3F3F]"
         >
           <a
             href="#section-how-it-works"
@@ -86,6 +86,20 @@ export function TopBar({ currentPath, onNavigate }: TopBarProps) {
             className="hover:text-[#181818] transition-colors whitespace-nowrap shrink-0 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9E3300] rounded"
           >
             Why Fiber
+          </a>
+          <a
+            href="/rent"
+            onClick={(e) => {
+              e.preventDefault();
+              handleLink('/rent');
+            }}
+            className={`transition-colors whitespace-nowrap shrink-0 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9E3300] rounded ${
+              currentPath === '/rent'
+                ? 'text-[#181818] underline underline-offset-8 decoration-2 decoration-[#E04E00]'
+                : 'hover:text-[#181818]'
+            }`}
+          >
+            Rent it
           </a>
           <a
             href="/sell"
@@ -161,6 +175,16 @@ export function TopBar({ currentPath, onNavigate }: TopBarProps) {
               className="min-h-[44px] flex items-center px-3 rounded-[10px] font-sans text-[15px] font-semibold tracking-normal text-[#333333] hover:text-[#181818] hover:bg-white"
             >
               Why Fiber
+            </a>
+            <a
+              href="/rent"
+              onClick={(e) => {
+                e.preventDefault();
+                handleLink('/rent');
+              }}
+              className="min-h-[44px] flex items-center px-3 rounded-[10px] font-sans text-[15px] font-semibold tracking-normal text-[#333333] hover:text-[#181818] hover:bg-white"
+            >
+              Rent it
             </a>
             <a
               href="/sell"

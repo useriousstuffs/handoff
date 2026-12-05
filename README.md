@@ -36,6 +36,7 @@ built — is in [Project description](#project-description). This is the fast st
 | Cancel refunds the buyer (`Cancelled` / `Failed`) | Implemented |
 | **Meter mode** — pay per unit with invoice-free `keysend` ticks, capped, one meter per listing | Implemented — real testnet |
 | **Seller payout** — seller invoice validated for the exact net, paid at release | Implemented — real testnet |
+| **`/rent` entry point** — meter-first page with live pricing maths, rentable listings, and stated limits | Implemented |
 | Listing photos (2–6 uploads, byte-sniffed, traversal-safe) | Implemented |
 | Order state machine, listing UI, proof drawer, state matrix | Implemented |
 | Responsive layout and accessibility | Verified (8 widths, contrast, focus, targets) |
@@ -150,6 +151,7 @@ The rental mode extends the same audience to people who own gear but will not se
 | Listing with 2–6 validated photos and a shareable link | Working |
 | Hold-invoice escrow: create, pay, observe `Received`, release, cancel, expire | Working on real testnet |
 | Meter: start, per-unit keysend ticks, server-side cap, stop, resume after reload | Working on real testnet |
+| `/rent` page: meter-first entry point with live pricing and rentable listings | Working |
 | One running meter per listing; idle meters closed after 30 minutes | Working |
 | Asset guard: a listing priced in another asset is refused before an invoice exists | Working |
 | Proof drawer: invoice, payment hash, statuses, channel effect | Working |
@@ -187,7 +189,7 @@ the caveat that today's payer is operated by the platform.
 | State matrix | Visits `/matrix` | Documents every order, invoice and payment state with its recovery path | Implemented |
 | RUSD pricing | Runs with `DEMO_ASSET=RUSD` | UDT type script is passed through invoices and payments | Limited — real RUSD is blocked by the Stable++ faucet |
 | One asset per deployment | Runs with any `DEMO_ASSET` | The ticker and every amount label follow the configured asset; `createOrder` rejects a listing stamped with another asset (`409 CONFLICT`) before any invoice is minted | Implemented (ADR-016) |
-| **Meter mode** | On a listing, choose units and press **Start meter** | Repeated **keysend** payments (invoice-free) of `price` per unit from the buyer's node to the merchant's node, capped at the authorised units; **Stop meter** ends it | Implemented — proven on real testnet (`METER=PASS`) |
+| **Meter mode** | A renter opens `/rent`, picks a listing, chooses units and presses **Start meter** | Repeated **keysend** payments (invoice-free) of `price` per unit from the renter's node to the owner's node, capped at the authorised units; **Stop meter** ends it. Metered units pay the full listing price — the 1% fee applies to escrow releases only | Implemented — proven on real testnet (`METER=PASS`) |
 | Public relay routing | — | Multi-hop payments through public relays | Not implemented — needs a publicly reachable node |
 | Browser wallet | — | JoyID/CCC connection instead of the demo payer | Not implemented |
 | Seller payout | Seller pastes a Fiber invoice for the exact net amount (seller copy of the handoff page) | `POST /api/handoffs/:id/payout` parses it with `parse_invoice`, checks currency, CKB-vs-UDT and the exact net, stores it on the listing; release settles the hold and pays that invoice from the escrow node | Implemented |
@@ -203,6 +205,7 @@ so these are the only published views.
 | Screen | Desktop | Mobile |
 |---|---|---|
 | Landing | [landing-desktop](docs/screenshots/landing-desktop.png) | [landing-mobile](docs/screenshots/landing-mobile.png) |
+| Rent it (`/rent`) | [rent-desktop](docs/screenshots/rent-desktop.png) | [rent-mobile](docs/screenshots/rent-mobile.png) |
 | Seller desk | [seller-desk-desktop](docs/screenshots/seller-desk-desktop.png) | [seller-desk-mobile](docs/screenshots/seller-desk-mobile.png) |
 | Checkout | [funds-secured-desktop](docs/screenshots/funds-secured-desktop.png) | [checkout-mobile](docs/screenshots/checkout-mobile.png) |
 | Funds secured | — | [funds-secured-mobile](docs/screenshots/funds-secured-mobile.png) |
@@ -374,7 +377,7 @@ guard live on the server. Full contract: [docs/api.md](docs/api.md#meter-session
 ```mermaid
 flowchart LR
     subgraph Browser
-        UI["Next.js UI<br/>design/<br/>/ · /sell · /h/[id] · /matrix"]
+        UI["Next.js UI<br/>design/<br/>/ · /rent · /sell · /h/[id] · /matrix"]
     end
 
     subgraph App["Handoff server (Next.js)"]
@@ -466,7 +469,7 @@ npm run e2e:real:cancel # create, pay, HELD, refund    (spends and returns 0.5 C
 Both scripts assert against the node (`Paid`/`Success`, `Cancelled`/`Failed`) and print a JSON
 summary.
 
-**Routes:** `/` discovery, `/sell` seller desk, `/h/:id` checkout, `/matrix` state matrix,
+**Routes:** `/` discovery, `/rent` rental entry point, `/sell` seller desk, `/h/:id` checkout, `/matrix` state matrix,
 `/api/health` rail health, `/api/fiber/status` node version, asset and channels.
 
 Detailed setup and troubleshooting: [docs/getting-started.md](docs/getting-started.md).

@@ -9,7 +9,7 @@ and what the Fiber protocol owns.
 ```mermaid
 flowchart TB
     subgraph Browser
-        UI["Next.js UI · design/<br/>/ · /sell · /h/[id] · /matrix"]
+        UI["Next.js UI · design/<br/>/ · /rent · /sell · /h/[id] · /matrix"]
     end
 
     subgraph Server["Next.js server"]
