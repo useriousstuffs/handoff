@@ -11,7 +11,7 @@ external service, while keeping the real-Fiber path unchanged.
 | `handoff/scripts/mock-fiber.ts` | Now a thin HTTP wrapper over that module, so the script and the serverless path cannot drift. `startMockFiber()` and the CLI entry are unchanged. |
 | `handoff/lib/fiber/rpc.ts` | `FiberRpcClient` takes a role and dispatches to the in-process rail when the URL is exactly `demo`. |
 | `handoff/lib/env.ts` | `FIBER_RPC_URL` / `PAYER_RPC_URL` accept `demo` and default to it when `VERCEL` is set; `DATA_DIR` defaults to `/tmp/handoff` there; new `DEMO_AUTOSEED` (default true on Vercel). |
-| `handoff/lib/domain/demo-listings.ts` | New. Seeds the four showcase listings on an empty store, with meetup windows relative to today and photos that ship in `public/`. |
+| `handoff/lib/domain/demo-listings.ts` | New. Seeds the four showcase listings with meetup windows relative to today and photos that ship in `public/`. Re-seeds when no `OPEN` listing remains, so a shared demo cannot be consumed permanently. |
 | `handoff/lib/domain/uploads.ts`, `handoff/lib/http/validation.ts` | Listing photos may be an uploaded file (`/api/uploads/<name>.<ext>`) or a bundled image (`/src/assets/images/<name>.<ext>`); both patterns reject traversal and other extensions. |
 | `handoff/lib/domain/status.ts` | `/api/fiber/status` reports `demoMode: true` whenever the rail is `demo`, even if `DEMO_MODE=false`; a simulation is never presented as a live node. |
 | `handoff/app/api/handoffs/route.ts`, `.../[id]/route.ts` | Call `ensureDemoListings()` before reading, so a cold instance is never an empty catalogue. |

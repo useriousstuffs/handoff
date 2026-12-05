@@ -114,13 +114,21 @@ async function seed(asset: AssetSymbol): Promise<void> {
 
 let inFlight: Promise<void> | null = null;
 
-/** Seed the showcase listings once per process, only when the store is empty. */
+/** Seed the showcase listings when no listing is available; concurrent calls share one run. */
 export async function ensureDemoListings(): Promise<void> {
   const env = getEnv();
   if (!env.demoAutoSeed) return;
 
-  inFlight ??= (async () => {
-    if ((await listHandoffs()).length > 0) return;
+  if (inFlight) {
+    await inFlight;
+    return;
+  }
+
+  inFlight = (async () => {
+    // A shared demo consumes listings: each release marks one SOLD. Re-seed when
+    // nothing is left to click, not only when the store is completely empty.
+    const listings = await listHandoffs();
+    if (listings.some((handoff) => handoff.status === "OPEN")) return;
     try {
       await seed(env.demoAsset);
     } catch (error) {
@@ -130,5 +138,9 @@ export async function ensureDemoListings(): Promise<void> {
     }
   })();
 
-  await inFlight;
+  try {
+    await inFlight;
+  } finally {
+    inFlight = null;
+  }
 }
