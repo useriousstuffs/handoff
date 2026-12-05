@@ -111,6 +111,7 @@ small trade as well as a multi-thousand-unit camera.
 | State matrix | Visits `/matrix` | Documents every order, invoice and payment state with its recovery path | Implemented |
 | RUSD pricing | Runs with `DEMO_ASSET=RUSD` | UDT type script is passed through invoices and payments | Limited — real RUSD is blocked by the Stable++ faucet |
 | One asset per deployment | Runs with any `DEMO_ASSET` | The ticker and every amount label follow the configured asset; `createOrder` rejects a listing stamped with another asset (`409 CONFLICT`) before any invoice is minted | Implemented (ADR-016) |
+| **Meter mode** | On a listing, choose units and press **Start meter** | Repeated **keysend** payments (invoice-free) of `price` per unit from the buyer's node to the merchant's node, capped at the authorised units; **Stop meter** ends it | Implemented — proven on real testnet (`METER=PASS`) |
 | Public relay routing | — | Multi-hop payments through public relays | Not implemented — needs a publicly reachable node |
 | Browser wallet | — | JoyID/CCC connection instead of the demo payer | Not implemented |
 | Seller payout | — | `payoutInvoice` is modelled but no API sets it | Not implemented |
@@ -427,7 +428,8 @@ Network, contracts, addresses and wallet requirements are documented in detail i
 | Real end-to-end (settle) | `npm run e2e:real` | Through the product API on CKB testnet; asserts `Paid`/`Success` |
 | Real end-to-end (refund) | `npm run e2e:real:cancel` | Asserts `Cancelled`/`Failed` and that the listing re-opens |
 | Photo upload smoke | `npm run smoke:photos` | Uploads two images, serves one, blocks traversal, rejects a one-photo listing, then creates a two-photo listing |
-| RUSD smoke | `npm run smoke:rusd` | Preflights the payer's RUSD balance and exits clearly while the faucet is broken |
+| RUSD smoke | `npm run smoke:rusd` | Preflights the payer's RUSD balance and exits clearly while the faucet is broken | — |
+| Meter mode | `npm run e2e:meter` | Starts a session on a live listing, drips three keysend ticks, stops it, and asserts the peer's balance moved by exactly the amount paid | Requires app in real mode + both FNN nodes |
 
 UI verification was run with a Playwright harness kept outside the repository because it embeds
 machine-specific paths. Results from the last run:

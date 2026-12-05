@@ -3,7 +3,7 @@ import { AppError } from "@/lib/http/errors";
 import { newId } from "@/lib/utils/ids";
 import { nowIso } from "@/lib/utils/time";
 import { JsonStore, resolveDbPath } from "./store";
-import type { Db, Event, Handoff, HandoffStatus, Order, Seller } from "./types";
+import type { Db, Event, Handoff, HandoffStatus, Order, Seller, Session } from "./types";
 
 let store: JsonStore | null = null;
 
@@ -169,6 +169,45 @@ export async function listEventsForOrder(orderId: string): Promise<Event[]> {
   return db.events
     .filter((event) => event.orderId === orderId)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export async function createSessionRecord(session: Session): Promise<Session> {
+  return getStore().mutate((db) => {
+    const handoff = db.handoffs.find((candidate) => candidate.id === session.handoffId);
+    if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+    db.sessions.push(session);
+    pushEvent(db, {
+      handoffId: session.handoffId,
+      type: "session.started",
+      message: `Meter started at ${session.tickAmount} per unit, capped at ${session.maxTicks} units`,
+    });
+    return session;
+  });
+}
+
+export async function getSession(id: string): Promise<Session | null> {
+  const db = await getStore().read();
+  return db.sessions.find((session) => session.id === id) ?? null;
+}
+
+export async function listSessionsForHandoff(handoffId: string): Promise<Session[]> {
+  const db = await getStore().read();
+  return db.sessions
+    .filter((session) => session.handoffId === handoffId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function saveSession(
+  session: Session,
+  event?: Omit<Event, "id" | "createdAt">,
+): Promise<Session> {
+  return getStore().mutate((db) => {
+    const index = db.sessions.findIndex((candidate) => candidate.id === session.id);
+    if (index === -1) throw new AppError("NOT_FOUND", "Session not found", 404);
+    db.sessions[index] = session;
+    if (event) pushEvent(db, event);
+    return session;
+  });
 }
 
 export type HandoffView = {

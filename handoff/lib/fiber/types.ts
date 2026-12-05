@@ -73,7 +73,8 @@ export type SendPaymentParams = {
 
 export type ChannelState = {
   state_name?: string;
-  state_flags?: string[];
+  /** Array for steady states, pipe-joined string for transitional ones. */
+  state_flags?: string[] | string;
 };
 
 export type Channel = {

@@ -49,6 +49,15 @@ Explorer: `https://explorer.nervos.org/aggron` · Dashboard: `https://dashboard.
   a listing stamped with another asset gets `409 CONFLICT`, never an invoice.
   See `evidence/2026-12-05-asset-guard.md`.
 - **Do not hardcode the RUSD script.** Copy the exact JSON from the v0.10.1 testnet config or the official RUSD tutorial. Mock mode uses a clearly fake placeholder.
+- **Invoice-free payments (keysend).** `send_payment` with `keysend: true` takes a
+  `target_pubkey` and `amount` and generates a random hash
+  (`fiber-json-types/src/payment.rs:178,225`). Verified on real testnet: three 1 CKB
+  ticks, `Success`, fee `0x0` over a direct hop. Meter mode is built on this.
+- **One-way channels cost 100 CKB per side.** `open_channel.one_way` exists
+  (`channel.rs:110`), but the funding floor is `10000000000` shannons for the opener **and**
+  for `accept_channel` (`fiber/config.rs:183-198`). The docs' "the acceptor does not
+  contribute any funds" does not hold in 0.10.1, so meter mode reuses a ready channel
+  instead. See `evidence/2026-12-05-meter-mode.md`.
 
 ### Units verified against the v0.10.1 docs
 

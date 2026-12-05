@@ -182,6 +182,35 @@
 
 ---
 
+## ADR-017 — Meter mode: invoice-free keysend instead of one-way channels
+
+- **Date:** 2026-12-05
+- **Status:** accepted
+- **Decision:** ship a metered session mode that pays per unit with **keysend**
+  (`send_payment` with `keysend: true`) over an existing ready channel, capped by the
+  units the buyer authorises. Do **not** open a `one_way` channel per session.
+- **Context:** the hackathon brief lists metered / pay-as-you-go access, and the Fiber
+  docs name unidirectional channels as the natural fit for streaming. Both are in 0.10.1:
+  `OpenChannelParams.one_way` and `SendPaymentParams.keysend`. Testing on real testnet:
+  - keysend works with zero fee over a direct hop (3 ticks, 3 CKB, all `Success`);
+  - a one-way channel is refused below 100 CKB, and `accept_channel` also demands
+    >= 100 CKB from the **acceptor** (`fiber/config.rs:183-198`), even though the docs
+    say the acceptor contributes nothing. A merchant would lock 100 CKB per subscriber.
+- **Alternatives rejected:**
+  - *One-way channel per subscriber.* 100 CKB per session of merchant capital locked in a
+    channel that cannot send back; contradicts the "nothing prepaid" pitch.
+  - *Hold invoice per unit.* Each tick would need an invoice, a settle call, and a
+    preimage round trip, and partial settlement is not supported.
+- **Consequences:**
+  - A meter tick is irreversible; the cap is enforced before each tick (`maxTicks`) and
+    the session stops itself at the cap.
+  - The channel stays open between sessions and is reused; closing is a separate action.
+  - Metering requires the platform payer node to have outbound liquidity, which is the
+    same constraint the escrow rail already has.
+  - Docs corrected in `04-FIBER.md` and `evidence/2026-12-05-meter-mode.md`.
+
+---
+
 ## ADR-016 — One asset per deployment, enforced at order time
 
 - **Date:** 2026-12-05

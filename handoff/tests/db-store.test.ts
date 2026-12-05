@@ -13,7 +13,14 @@ describe("JsonStore", () => {
     const dir = await tempDir();
     const store = new JsonStore(resolveDbPath(dir));
     const db = await store.read();
-    expect(db).toEqual({ version: 1, sellers: [], handoffs: [], orders: [], events: [] });
+    expect(db).toEqual({
+      version: 1,
+      sellers: [],
+      handoffs: [],
+      orders: [],
+      sessions: [],
+      events: [],
+    });
     await fs.rm(dir, { recursive: true, force: true });
   });
 

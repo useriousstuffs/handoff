@@ -67,10 +67,33 @@ export type Event = {
   createdAt: string;
 };
 
+/**
+ * A metered session: the buyer's node drips invoice-free (keysend) payments to the
+ * merchant's node at a fixed amount per unit of use, up to a cap. Each tick is a
+ * real Fiber payment, so the meter cannot be "topped up" without the buyer acting.
+ */
+export type Session = {
+  id: string;
+  handoffId: string;
+  channelId: string;
+  targetPubkey: string;
+  status: "RUNNING" | "COMPLETED" | "FAILED";
+  /** Amount moved per unit, in base units of the deployment asset (hex). */
+  tickAmount: string;
+  /** Cap on the number of ticks the buyer authorised. */
+  maxTicks: number;
+  ticks: Array<{ paymentHash: string; amount: string; status: PaymentStatus; at: string }>;
+  spent: string;
+  createdAt: string;
+  stoppedAt?: string;
+  lastError?: string;
+};
+
 export type Db = {
   version: 1;
   sellers: Seller[];
   handoffs: Handoff[];
   orders: Order[];
+  sessions: Session[];
   events: Event[];
 };

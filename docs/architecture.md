@@ -77,9 +77,13 @@ flowchart TB
 6. **Release** — `POST /api/orders/:id/release` calls `settle_invoice` with the stored preimage,
    polls until the invoice reports `Paid`, then persists `RELEASED`. The balance change happens in
    the channel; no CKB transaction is created for the payment.
-7. **Cancel** — `POST /api/orders/:id/cancel` calls `cancel_invoice`; the held TLC is rejected and
+7. **Meter** (rental mode) — `POST /api/sessions` picks a ready channel and records the cap;
+   `POST /api/sessions/:id/tick` sends one **keysend** payment of the per-unit price to the
+   merchant node and appends it; `POST /api/sessions/:id/stop` closes the session. Ticks are
+   real payments, so nothing is locked up front and there is no refund step.
+8. **Cancel** — `POST /api/orders/:id/cancel` calls `cancel_invoice`; the held TLC is rejected and
    the payer's payment becomes `Failed`.
-8. **Expiry** — when the payment window passes, the server cancels the invoice and re-reads it.
+9. **Expiry** — when the payment window passes, the server cancels the invoice and re-reads it.
    If the invoice is still payable the order is **not** marked `EXPIRED`; if it raced into
    `Received` the order becomes `HELD`.
 

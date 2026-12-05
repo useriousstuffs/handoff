@@ -7,6 +7,7 @@ import {
 } from '../domain/escrow';
 import { useHandoffStore } from '../state/HandoffStore';
 import { EscrowReceiptCard } from '../components/EscrowReceiptCard';
+import { MeterPanel } from '../components/MeterPanel';
 import { ProofDrawer } from '../components/ProofDrawer';
 import { EmptyReceiptIllustration } from '../components/SealMark';
 
@@ -241,6 +242,11 @@ export function BuyerHandoffPage({
             presentation={presentation}
             sellerFeeRusd={breakdown.feeFormatted}
             forceCopyFailure={errorScenario === 'COPY_FAILED'}
+          />
+
+          <MeterPanel
+            handoffId={handoff.id}
+            enabled={handoff.status === 'OPEN' || handoff.status === 'RESERVED'}
           />
         </div>
       </div>

@@ -56,6 +56,11 @@ export const createOrderSchema = z.object({
   buyerLabel: z.string().trim().min(1).max(60).default("Demo buyer"),
 });
 
+export const startSessionSchema = z.object({
+  handoffId: z.string().trim().min(1),
+  maxUnits: z.number().int().min(1).max(240),
+});
+
 export async function parseJsonBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
   const text = await request.text();
   let json: unknown;

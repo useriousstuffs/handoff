@@ -1,8 +1,8 @@
 # Handoff — Engineering Reference
 
-> **Status: DESIGN + FIBER API + REAL FNN TESTNET verified (CKB hold/settle through the product).**
+> **Status: DESIGN + FIBER API + REAL FNN TESTNET verified (CKB escrow hold/settle, and keysend meter mode).**
 > **Demo rail: CKB (`Fibt`) — chosen while Stable++ fixes the RUSD faucet (error 26).**
-> Last updated: 2026-12-04
+> Last updated: 2026-12-05
 
 ---
 

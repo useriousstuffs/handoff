@@ -10,6 +10,7 @@ const emptyDb = (): Db => ({
   sellers: [],
   handoffs: [],
   orders: [],
+  sessions: [],
   events: [],
 });
 
@@ -31,6 +32,7 @@ export class JsonStore {
         sellers: parsed.sellers ?? [],
         handoffs: parsed.handoffs ?? [],
         orders: parsed.orders ?? [],
+        sessions: parsed.sessions ?? [],
         events: parsed.events ?? [],
       };
     } catch (error) {
