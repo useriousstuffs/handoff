@@ -94,9 +94,10 @@ console.log("tick hashes:", finalView.ticks.map((entry) => entry.paymentHash.sli
 const perUnit = Number(finalView.amountPerUnit);
 const expected = perUnit * finalView.unitsUsed;
 const ok =
-  finalView.unitsUsed === ticks.length &&
+  finalView.unitsUsed === 3 &&
+  ticks.length === 3 &&
   Math.abs(Number(finalView.spent) - expected) < 1e-9 &&
-  finalView.ticks.every((entry) => entry.status === "Success") &&
+  finalView.ticks.filter((entry) => entry.status === "Success").length === 3 &&
   duplicate.status === 409 &&
   after.remote - before.remote === BigInt(Math.round(perUnit * finalView.unitsUsed * 1e8));
 console.log(

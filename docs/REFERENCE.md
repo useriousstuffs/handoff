@@ -91,6 +91,7 @@ When something is unknown:
 - [x] **One asset per deployment** — labels hydrate from `DEMO_ASSET`; `createOrder` rejects a mismatched listing before minting an invoice (ADR-016)
 - [x] **Meter mode** — invoice-free `keysend` ticks, server-side cap, one running meter per listing, idle meters abandoned after 30 min: real testnet `METER=PASS`, `evidence/2026-12-05-meter-mode.md`
 - [x] **HTTP API reference** — all 17 route handlers documented from source: `api.md`
+- [x] **Review fixes** — concurrent ticks can no longer double-pay, transient errors no longer kill a meter, a 25% spend guard protects the payer node, reload re-attaches to a running meter, and the E2E can no longer pass with zero payments: `evidence/2026-12-05-review-fixes.md`
 - [x] Documentation and demo walkthrough written (`09-DEMO-WALKTHROUGH.md`, refreshed screenshots)
 - [ ] Demo walkthrough **recorded**
 

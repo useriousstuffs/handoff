@@ -112,7 +112,10 @@ Field-level notes (from `fiber-json-types`):
 - `NewInvoiceParams.payment_hash` and `payment_preimage` are mutually exclusive. For a hold
   invoice, set `payment_hash` only.
 - `send_payment` with `keysend: true` needs `target_pubkey` + `amount` and generates a
-  random hash; this is what meter mode uses (`payment.rs:178,225`).
+  random hash; supplying `payment_hash` alongside `keysend` is **rejected** by FNN 0.10.1
+  (`InvalidParameter: "keysend payment should not have payment_hash"`), verified live. Meter
+  mode therefore lets the node choose the hash and guards the "dispatched but unconfirmed"
+  case by re-reading the channel balance.
 - `CkbInvoiceStatus`: `Open`, `Cancelled`, `Expired`, `Received`, `Paid`.
 - `PaymentStatus`: `Created`, `Inflight`, `Success`, `Failed`.
 - `ChannelState` is `#[serde(tag = "state_name", content = "state_flags")]`, so

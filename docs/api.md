@@ -135,12 +135,27 @@ Rules enforced by the server (`lib/domain/sessions.ts`, `lib/db/repo.ts`):
 - **Idle meters are abandoned.** A `RUNNING` session with no tick for 30 minutes is closed
   when the next start evaluates it, so a crashed client cannot block a listing forever.
 - **Closed listings cannot be metered.** `SOLD` / `CANCELLED` returns `409 CONFLICT`.
-- **The cap is server-side.** `tick` returns `409 CONFLICT` when the meter is not running
-  or already at `maxUnits`; reaching the cap marks the session `COMPLETED`.
+- **One tick at a time.** A second `tick` while one is in flight returns `409 CONFLICT`;
+  this is what stops a double-click or two tabs from paying twice for the same unit.
+- **The cap is enforced on money, not on clicks.** `unitsUsed` counts `Success` and
+  `Inflight` ticks; a `Failed` tick is kept for audit but does not consume a unit. `tick`
+  returns `409 CONFLICT` when the meter is not running or at `maxUnits`.
+- **Ticks cannot carry a caller-supplied hash.** FNN rejects keysend with
+  `payment_hash` set ("keysend payment should not have payment_hash"), so the node generates
+  it. If `send_payment` throws after dispatch, the server re-reads the channel's outbound
+  balance: when it dropped by the tick amount, a pending tick is recorded so the cap
+  accounts for the money; otherwise nothing left the node and the session stays retryable.
+- **Async settlement is reconciled.** A tick can land as `Inflight`; `GET /sessions`,
+  `GET /sessions/:id` and `stop` re-read those payments and move them to `Success`
+  (counting the amount) or `Failed`.
+- **Spend guard.** A session may authorise at most `MAX_SESSION_SHARE_PERCENT` (25%) of the
+  channel's outbound balance: `cap * 100 <= local * 25`. This keeps a single session — or a
+  script pretending to be a buyer — from draining the platform payer node. Exceeding it
+  returns `409 INSUFFICIENT_LIQUIDITY` with the cap and the limit in the message.
 - **Ticks are irreversible.** There is no invoice to cancel, so a failed `send_payment`
-  marks the session `FAILED` with `lastError` and no amount is counted.
-- The session picks any `ChannelReady` channel with enough outbound balance in the
-  configured asset; it does not open channels.
+  leaves the session running with `lastError` and no amount counted.
+- The session picks any `ChannelReady` channel that satisfies the spend guard; it does not
+  open channels.
 
 ## Uploads
 

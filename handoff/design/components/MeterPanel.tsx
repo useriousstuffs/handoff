@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pause, Play, Timer } from 'lucide-react';
+import { Pause, Play, RotateCcw, Timer } from 'lucide-react';
 import { useHandoffStore } from '../state/HandoffStore';
 
 interface SessionView {
@@ -17,6 +17,7 @@ interface SessionView {
 }
 
 const MAX_UNITS = 12;
+const TICK_INTERVAL_MS = 4000;
 
 /**
  * Meter mode: pay per unit of use with invoice-free (keysend) payments instead of
@@ -35,27 +36,72 @@ export function MeterPanel({
   const [session, setSession] = useState<SessionView | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ticking, setTicking] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const inFlight = useRef(false);
 
   const stopTimer = useCallback(() => {
     if (timer.current) {
       clearInterval(timer.current);
       timer.current = null;
     }
+    setTicking(false);
   }, []);
 
   useEffect(() => stopTimer, [stopTimer]);
 
+  // Re-attach to whatever the server already has for this listing. Without this a
+  // reload would show the start form while a meter is still running server-side.
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/sessions?handoffId=${encodeURIComponent(handoffId)}`, { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { data?: { sessions?: SessionView[] } } | null) => {
+        if (cancelled) return;
+        const sessions = payload?.data?.sessions ?? [];
+        const running = sessions.find((entry) => entry.status === 'RUNNING');
+        // Only re-attach to a live meter: a finished one must not hide the start form.
+        setSession(running ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [handoffId]);
 
   const tick = useCallback(async (id: string) => {
-    const response = await fetch(`/api/sessions/${id}/tick`, { method: 'POST' });
-    const payload = await response.json();
-    if (!response.ok) {
-      setError(payload?.error?.message ?? 'Meter tick failed');
-      return null;
+    // A slow tick must not overlap the next interval tick; the server rejects
+    // concurrent ticks with 409 anyway, but skipping here keeps the UI calm.
+    if (inFlight.current) return null;
+    inFlight.current = true;
+    try {
+      const response = await fetch(`/api/sessions/${id}/tick`, { method: 'POST' });
+      const payload = await response.json();
+      if (!response.ok) {
+        if (payload?.error?.code !== 'CONFLICT') {
+          setError(payload?.error?.message ?? 'Meter tick failed');
+        }
+        return null;
+      }
+      return payload.data as SessionView;
+    } finally {
+      inFlight.current = false;
     }
-    return payload.data as SessionView;
   }, []);
+
+  const runTicks = useCallback(
+    (id: string) => {
+      stopTimer();
+      setTicking(true);
+      timer.current = setInterval(async () => {
+        const next = await tick(id);
+        if (!next) return;
+        setSession(next);
+        if (next.status !== 'RUNNING' || next.unitsRemaining <= 0) stopTimer();
+      }, TICK_INTERVAL_MS);
+    },
+    [stopTimer, tick]
+  );
 
   const start = async () => {
     setBusy(true);
@@ -73,19 +119,7 @@ export function MeterPanel({
       }
       const started = payload.data as SessionView;
       setSession(started);
-
-      let remaining = started.unitsRemaining;
-      timer.current = setInterval(async () => {
-        if (!timer.current || remaining <= 0) return;
-        const next = await tick(started.id);
-        if (!next) {
-          stopTimer();
-          return;
-        }
-        remaining = next.unitsRemaining;
-        setSession(next);
-        if (next.status !== 'RUNNING' || next.unitsRemaining <= 0) stopTimer();
-      }, 4000);
+      runTicks(started.id);
     } finally {
       setBusy(false);
     }
@@ -104,9 +138,18 @@ export function MeterPanel({
     }
   };
 
+  const resume = () => {
+    if (session) runTicks(session.id);
+  };
+
+  const startAnother = () => {
+    stopTimer();
+    setError(null);
+    setSession(null);
+  };
+
 
   const running = session?.status === 'RUNNING';
-
   // Metering is a rental affordance: it makes no sense on a listing that is
   // already sold or cancelled.
   if (!enabled && !session) return null;
@@ -192,14 +235,38 @@ export function MeterPanel({
                   : 'Meter stopped'}
             </span>
             {running && (
+              <>
+                {!ticking && (
+                  <button
+                    type="button"
+                    onClick={resume}
+                    disabled={busy}
+                    className="min-h-[40px] inline-flex items-center gap-2 rounded-[10px] bg-[#0B6E3D] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
+                  >
+                    <Play className="w-3 h-3" aria-hidden="true" />
+                    {session.unitsUsed > 0 ? 'Resume ticks' : 'Start ticks'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={stop}
+                  disabled={busy}
+                  className="min-h-[40px] inline-flex items-center gap-2 rounded-[10px] bg-[#181818] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
+                >
+                  <Pause className="w-3 h-3" aria-hidden="true" />
+                  Stop meter
+                </button>
+              </>
+            )}
+            {!running && (
               <button
                 type="button"
-                onClick={stop}
+                onClick={startAnother}
                 disabled={busy}
-                className="min-h-[40px] inline-flex items-center gap-2 rounded-[10px] bg-[#181818] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
+                className="min-h-[40px] inline-flex items-center gap-2 rounded-[10px] border border-[#CCCCCC] bg-white px-3 py-1.5 text-xs font-bold text-[#181818] disabled:opacity-60"
               >
-                <Pause className="w-3 h-3" aria-hidden="true" />
-                Stop meter
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                Start another meter
               </button>
             )}
             <span className="font-mono text-[11px] text-[#525252]">

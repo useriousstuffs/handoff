@@ -7,7 +7,12 @@ import {
 } from "@/lib/db/repo";
 import type { Session } from "@/lib/db/types";
 import { getEnv } from "@/lib/env";
-import { formatUnits, fromHexQuantity, parseUnits, toHexQuantity } from "@/lib/fiber/amounts";
+import {
+  formatUnits,
+  fromHexQuantity,
+  parseUnits,
+  toHexQuantity,
+} from "@/lib/fiber/amounts";
 import { getAssetConfig, getEscrowClient, getPayerClient } from "@/lib/fiber";
 import type { Channel } from "@/lib/fiber/types";
 import { AppError } from "@/lib/http/errors";
@@ -36,6 +41,24 @@ import { assertAssetMatchesConfig } from "./orders";
 export const MIN_UNITS = 1;
 export const MAX_UNITS = 240;
 
+/**
+ * A session may not authorise more than this share of the channel's outbound
+ * balance. The payer node is a platform-hosted wallet, so a session (or a script
+ * pretending to be a buyer) must not be able to drain it in one go.
+ */
+export const MAX_SESSION_SHARE_PERCENT = 25;
+
+/** Ticks that may still move money. Failed ticks are kept for audit but not counted. */
+export function activeTickCount(session: Session): number {
+  return session.ticks.filter((tick) => tick.status !== "Failed").length;
+}
+
+/** True when the session's authorised cap fits inside the spend guard. */
+export function capWithinGuard(cap: bigint, localBalance: bigint): boolean {
+  if (cap <= 0n || localBalance <= 0n) return false;
+  return cap * 100n <= localBalance * BigInt(MAX_SESSION_SHARE_PERCENT);
+}
+
 type AssetConfig = ReturnType<typeof getAssetConfig>;
 
 function fundingMatches(funding: Channel["funding_udt_type_script"], asset: AssetConfig): boolean {
@@ -47,13 +70,13 @@ function fundingMatches(funding: Channel["funding_udt_type_script"], asset: Asse
   );
 }
 
-function pickMeterChannel(channels: Channel[], asset: AssetConfig, need: bigint): Channel | null {
+function pickMeterChannel(channels: Channel[], asset: AssetConfig, cap: bigint): Channel | null {
   return (
     channels.find((channel) => {
       if (channel.state?.state_name !== "ChannelReady") return false;
       if (!fundingMatches(channel.funding_udt_type_script ?? null, asset)) return false;
       const local = channel.local_balance ? fromHexQuantity(channel.local_balance) : 0n;
-      return local > need;
+      return capWithinGuard(cap, local);
     }) ?? null
   );
 }
@@ -81,6 +104,7 @@ function toView(session: Session): SessionView {
   const tick = fromHexQuantity(session.tickAmount);
   const spent = fromHexQuantity(session.spent);
   const cap = tick * BigInt(session.maxTicks);
+  const used = activeTickCount(session);
   return {
     id: session.id,
     handoffId: session.handoffId,
@@ -88,8 +112,8 @@ function toView(session: Session): SessionView {
     asset: asset.symbol,
     amountPerUnit: formatUnits(tick, asset.decimals, asset.decimals),
     maxUnits: session.maxTicks,
-    unitsUsed: session.ticks.length,
-    unitsRemaining: Math.max(0, session.maxTicks - session.ticks.length),
+    unitsUsed: used,
+    unitsRemaining: Math.max(0, session.maxTicks - used),
     spent: formatUnits(spent, asset.decimals, asset.decimals),
     remainingCap: formatUnits(cap > spent ? cap - spent : 0n, asset.decimals, asset.decimals),
     channelId: session.channelId,
@@ -137,11 +161,13 @@ export async function startSession(input: {
     getPayerClient().listChannels(),
     getEscrowClient().nodeInfo(),
   ]);
-  const channel = pickMeterChannel(channels.channels, asset, tickAmount);
+  const cap = tickAmount * BigInt(input.maxUnits);
+  const channel = pickMeterChannel(channels.channels, asset, cap);
   if (!channel?.channel_id) {
     throw new AppError(
       "INSUFFICIENT_LIQUIDITY",
-      `No ready ${asset.symbol} channel with enough outbound balance to meter payments.`,
+      `No ready ${asset.symbol} channel can cover ${formatUnits(cap, asset.decimals, asset.decimals)} ${asset.symbol} ` +
+        `(at most ${MAX_SESSION_SHARE_PERCENT}% of its outbound balance). Lower the units or the price.`,
       409,
     );
   }
@@ -162,35 +188,104 @@ export async function startSession(input: {
   return toView(await createSessionRecord(session));
 }
 
+/** Ticks currently being sent, so a session can never have two in flight. */
+const ticksInFlight = new Set<string>();
+
 async function waitForPayment(paymentHash: string) {
   const payer = getPayerClient();
   let payment = await payer.getPayment(paymentHash);
-  for (let attempt = 0; attempt < 12 && payment.status === "Inflight"; attempt++) {
+  for (let attempt = 0; attempt < 15 && payment.status === "Inflight"; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 700));
     payment = await payer.getPayment(paymentHash);
   }
   return payment;
 }
 
+/**
+ * Re-read in-flight ticks and update their status. Settlement is asynchronous, so a
+ * tick that was Inflight when we last looked may have succeeded since; without this
+ * the meter under-reports what the buyer actually paid.
+ */
+async function reconcileSession(session: Session): Promise<Session> {
+  const pending = session.ticks.filter(
+    (tick) => tick.status === "Inflight" && tick.paymentHash.startsWith("0x"),
+  );
+  if (pending.length === 0) return session;
+
+  let changed = false;
+  const ticks = [...session.ticks];
+  let spent = fromHexQuantity(session.spent);
+
+  for (const tick of pending) {
+    try {
+      const payment = await getPayerClient().getPayment(tick.paymentHash);
+      if (payment.status === tick.status) continue;
+      const index = ticks.findIndex((entry) => entry.paymentHash === tick.paymentHash);
+      if (index === -1) continue;
+      ticks[index] = { ...ticks[index]!, status: payment.status };
+      if (payment.status === "Success") {
+        spent += fromHexQuantity(tick.amount);
+      }
+      changed = true;
+    } catch {
+      // Node unavailable: keep the tick as Inflight and try again on the next read.
+    }
+  }
+
+  if (!changed) return session;
+  return saveSession(
+    { ...session, ticks, spent: toHexQuantity(spent) },
+    {
+      handoffId: session.handoffId,
+      type: "session.reconciled",
+      message: `Meter reconciled ${pending.length} in-flight tick(s)`,
+    },
+  );
+}
+
+async function channelLocal(channelId: string): Promise<bigint | null> {
+  try {
+    const list = await getPayerClient().listChannels();
+    const channel = list.channels.find((entry) => entry.channel_id === channelId);
+    return channel?.local_balance ? fromHexQuantity(channel.local_balance) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function tickSession(id: string): Promise<SessionView> {
+  if (ticksInFlight.has(id)) {
+    throw new AppError("CONFLICT", "A meter tick is already in flight", 409);
+  }
+  ticksInFlight.add(id);
+  try {
+    return await sendTick(id);
+  } finally {
+    ticksInFlight.delete(id);
+  }
+}
+
+async function sendTick(id: string): Promise<SessionView> {
   const session = await getSession(id);
   if (!session) throw new AppError("NOT_FOUND", "Session not found", 404);
   if (session.status !== "RUNNING") {
     throw new AppError("CONFLICT", "This meter is not running", 409);
   }
-  if (session.ticks.length >= session.maxTicks) {
+  if (activeTickCount(session) >= session.maxTicks) {
     throw new AppError("CONFLICT", "This meter reached its authorised cap", 409);
   }
 
   const asset = getAssetConfig();
   const env = getEnv();
   const amount = fromHexQuantity(session.tickAmount);
+  // FNN rejects keysend payments that carry a caller-supplied hash
+  // ("keysend payment should not have payment_hash"), so the hash is generated by the
+  // node and we cannot look the payment up if the request fails after dispatch.
+  // A balance check below covers that case instead.
+  const localBefore = await channelLocal(session.channelId);
 
   let payment;
   try {
-    // Same fee policy as the escrow rail: an explicit `max_fee_amount` derived from
-    // PAYER_MAX_FEE_BPS, because FNN's default is `max_fee_rate` 5 per thousand
-    // (0.5%) with no absolute cap (`fiber-json-types/src/payment.rs:209`).
     const maxFee = (amount * BigInt(env.payerMaxFeeBps)) / 10_000n;
     payment = await getPayerClient().sendPayment({
       target_pubkey: session.targetPubkey,
@@ -203,29 +298,71 @@ export async function tickSession(id: string): Promise<SessionView> {
     payment = await waitForPayment(payment.payment_hash);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    const localAfter = await channelLocal(session.channelId);
+    const dispatched =
+      localBefore !== null && localAfter !== null && localBefore - localAfter >= amount;
+
+    // If the channel actually lost the amount, treat it as a pending tick so the cap
+    // accounts for money that moved; otherwise the request never left the node and the
+    // session stays retryable.
+    const ticks = dispatched
+      ? [
+          ...session.ticks,
+          {
+            paymentHash: `unknown-${Date.now()}`,
+            amount: session.tickAmount,
+            status: "Inflight" as const,
+            at: nowIso(),
+          },
+        ]
+      : session.ticks;
+
     await saveSession(
-      { ...session, status: "FAILED", lastError: message, stoppedAt: nowIso() },
+      { ...session, ticks, lastError: message },
       {
         handoffId: session.handoffId,
-        type: "session.failed",
-        message: `Meter tick failed: ${message}`,
+        type: dispatched ? "session.tick_unconfirmed" : "session.tick_error",
+        message: dispatched
+          ? `Meter tick dispatched but unconfirmed: ${message}`
+          : `Meter tick not sent: ${message}`,
       },
     );
-    throw error;
+    throw new AppError("PAYMENT_FAILED", `Meter tick failed: ${message}`, 409);
   }
 
-  const tick = {
+  const at = nowIso();
+  const nextTick = {
     paymentHash: payment.payment_hash,
     amount: session.tickAmount,
     status: payment.status,
-    at: nowIso(),
+    at,
   };
-  const ticks = [...session.ticks, tick];
+
+  if (payment.status === "Failed") {
+    // No money moved: record it for audit, do not count it against the cap.
+    const saved = await saveSession(
+      {
+        ...session,
+        ticks: [...session.ticks, nextTick],
+        lastError: payment.failed_error ?? "Meter tick failed",
+      },
+      {
+        handoffId: session.handoffId,
+        type: "session.tick_failed",
+        message: "Meter tick failed; nothing was charged",
+        data: { paymentHash: payment.payment_hash },
+      },
+    );
+    return toView(saved);
+  }
+
+  const ticks = [...session.ticks, nextTick];
   const spent =
     payment.status === "Success"
       ? fromHexQuantity(session.spent) + amount
       : fromHexQuantity(session.spent);
-  const completed = ticks.length >= session.maxTicks;
+  const inFlight = payment.status === "Inflight";
+  const completed = !inFlight && activeTickCount({ ...session, ticks }) >= session.maxTicks;
 
   const saved = await saveSession(
     {
@@ -233,21 +370,22 @@ export async function tickSession(id: string): Promise<SessionView> {
       ticks,
       spent: toHexQuantity(spent),
       status: completed ? "COMPLETED" : "RUNNING",
+      ...(inFlight ? { lastError: "Payment still in flight; it will be reconciled" } : {}),
       ...(completed ? { stoppedAt: nowIso() } : {}),
     },
     {
       handoffId: session.handoffId,
       type: "session.tick",
-      message: `Meter tick ${ticks.length}/${session.maxTicks}: ${payment.status}`,
+      message: `Meter tick ${activeTickCount({ ...session, ticks })}/${session.maxTicks}: ${payment.status}`,
       data: { paymentHash: payment.payment_hash },
     },
   );
   return toView(saved);
 }
-
 export async function stopSession(id: string): Promise<SessionView> {
-  const session = await getSession(id);
-  if (!session) throw new AppError("NOT_FOUND", "Session not found", 404);
+  const found = await getSession(id);
+  if (!found) throw new AppError("NOT_FOUND", "Session not found", 404);
+  const session = await reconcileSession(found);
   if (session.status !== "RUNNING") return toView(session);
 
   return toView(
@@ -256,7 +394,7 @@ export async function stopSession(id: string): Promise<SessionView> {
       {
         handoffId: session.handoffId,
         type: "session.stopped",
-        message: `Meter stopped after ${session.ticks.length} units`,
+        message: `Meter stopped after ${activeTickCount(session)} units`,
       },
     ),
   );
@@ -265,7 +403,7 @@ export async function stopSession(id: string): Promise<SessionView> {
 export async function readSession(id: string): Promise<SessionView> {
   const session = await getSession(id);
   if (!session) throw new AppError("NOT_FOUND", "Session not found", 404);
-  return toView(session);
+  return toView(await reconcileSession(session));
 }
 
 /**
@@ -274,5 +412,10 @@ export async function readSession(id: string): Promise<SessionView> {
  * id can be discovered again.
  */
 export async function listSessions(handoffId: string): Promise<SessionView[]> {
-  return (await listSessionsForHandoff(handoffId)).map(toView);
+  const sessions = await listSessionsForHandoff(handoffId);
+  const views: SessionView[] = [];
+  for (const session of sessions) {
+    views.push(toView(session.status === "RUNNING" ? await reconcileSession(session) : session));
+  }
+  return views;
 }
