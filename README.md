@@ -165,7 +165,7 @@ sequenceDiagram
     alt Happy path
         B->>App: Release
         App->>FNN: settle_invoice(payment_hash, preimage)
-        Note over FNN,CKB: Balances update off-chain; CKB on close or dispute
+        Note over FNN,CKB: Balances update off-chain. CKB on close or dispute
         FNN-->>App: Paid (payment Success)
         App-->>S: SOLD, released receipt
     else Deal falls through
