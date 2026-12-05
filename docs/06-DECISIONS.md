@@ -1,23 +1,23 @@
-# 06 â€” Decisions (ADR Log)
+# 06 — Decisions (ADR Log)
 
-> Format: **ID Â· date Â· status Â· decision Â· context Â· consequences Â· source.**
+> Format: **ID · date · status · decision · context · consequences · source.**
 > Status: `proposed` | `accepted` | `superseded`.
 > If a decision changes, add a new ADR; do not rewrite history.
 
 ---
 
-## ADR-001 â€” Build Handoff, not ShowUp (for now)
+## ADR-001 — Build Handoff, not ShowUp (for now)
 
 - **Date:** 2026-12-03
 - **Status:** accepted
-- **Decision:** The MVP is **Handoff** â€” escrow for crypto-native P2P resale (physical goods, meetup handoff).
+- **Decision:** The MVP is **Handoff** — escrow for crypto-native P2P resale (physical goods, meetup handoff).
 - **Context:** ShowUp (booking deposits for salons) has a strong mechanic but the payer is a normal consumer without a stablecoin wallet. An on-ramp is a regulated, capital-intensive business we cannot ship in 15 days. Handoff's payer and payee already hold stablecoins.
 - **Consequences:** Smaller beachhead, but no on-ramp dependency, higher transaction values, easier evidence, and a more visceral demo.
 - **Revisit:** If a local on-ramp partner appears, ShowUp becomes a strong expansion.
 
 ---
 
-## ADR-002 â€” Stack: Next.js + TypeScript + Tailwind
+## ADR-002 — Stack: Next.js + TypeScript + Tailwind
 
 - **Date:** 2026-12-03
 - **Status:** accepted
@@ -27,7 +27,7 @@
 
 ---
 
-## ADR-003 â€” JSON file store for the MVP
+## ADR-003 — JSON file store for the MVP
 
 - **Date:** 2026-12-03
 - **Status:** accepted
@@ -37,7 +37,7 @@
 
 ---
 
-## ADR-004 â€” Mock Fiber node for local development
+## ADR-004 — Mock Fiber node for local development
 
 - **Date:** 2026-12-03
 - **Status:** accepted
@@ -47,7 +47,7 @@
 
 ---
 
-## ADR-005 â€” Platform-hosted escrow node (custodial MVP)
+## ADR-005 — Platform-hosted escrow node (custodial MVP)
 
 - **Date:** 2026-12-03
 - **Status:** accepted (disclosed)
@@ -57,7 +57,7 @@
 
 ---
 
-## ADR-006 â€” RUSD pricing; `Fibt` is the testnet currency
+## ADR-006 — RUSD pricing; `Fibt` is the testnet currency
 
 > **Superseded for the demo rail by ADR-015.** The product still supports RUSD
 > (`DEMO_ASSET=RUSD` + `RUSD_TYPE_SCRIPT`), but every shipped deployment and every
@@ -68,31 +68,31 @@
 - **Status:** accepted
 - **Decision:** Price items in RUSD. Invoices use `currency: "Fibt"` **plus** the exact RUSD `udt_type_script`.
 - **Context:** `Currency` identifies the network, not the asset; RUSD is a UDT. Verified in `fiber-json-types/invoice.rs`.
-- **Consequences:** The RUSD script must be copied from the v0.10.1 testnet config â€” never guessed. Fallback: CKB (`Fibt` without UDT) if RUSD is blocked.
+- **Consequences:** The RUSD script must be copied from the v0.10.1 testnet config — never guessed. Fallback: CKB (`Fibt` without UDT) if RUSD is blocked.
 
 ---
 
-## ADR-007 â€” Hold invoice with sha256 and a 24â€“48h final expiry
+## ADR-007 — Hold invoice with sha256 and a 24–48h final expiry
 
 - **Date:** 2026-12-03
 - **Status:** accepted
-- **Decision:** Create hold invoices with `payment_hash` (no preimage), `hash_algorithm: "sha256"`, `expiry` â‰ˆ 900s, `final_expiry_delta` = 24â€“48h.
-- **Context:** `final_expiry_delta` supports 16hâ€“14 days (v0.10.1 doc comment), so a meetup hold is feasible.
-- **Consequences:** Preimage stays server-side. Cancel-after-`Received` is UNKNOWN â€” test on day 1; fallback settle+refund.
+- **Decision:** Create hold invoices with `payment_hash` (no preimage), `hash_algorithm: "sha256"`, `expiry` ≈ 900s, `final_expiry_delta` = 24–48h.
+- **Context:** `final_expiry_delta` supports 16h–14 days (v0.10.1 doc comment), so a meetup hold is feasible.
+- **Consequences:** Preimage stays server-side. Cancel-after-`Received` is UNKNOWN — test on day 1; fallback settle+refund.
 
 ---
 
-## ADR-008 â€” One active order per handoff; no disputes in MVP
+## ADR-008 — One active order per handoff; no disputes in MVP
 
 - **Date:** 2026-12-03
 - **Status:** accepted
-- **Decision:** A handoff is `OPEN â†’ RESERVED â†’ SOLD` (or back to `OPEN`). Orders have `AWAITING_PAYMENT â†’ HELD â†’ RELEASED | CANCELLED | EXPIRED`.
+- **Decision:** A handoff is `OPEN → RESERVED → SOLD` (or back to `OPEN`). Orders have `AWAITING_PAYMENT → HELD → RELEASED | CANCELLED | EXPIRED`.
 - **Context:** Scope control; disputes/arbitration need evidence and policy.
 - **Consequences:** In-person inspection is the proof. Add `DISPUTED` and an admin flow only if time remains.
 
 ---
 
-## ADR-009 â€” Demo payer node; real wallet later
+## ADR-009 — Demo payer node; real wallet later
 
 - **Date:** 2026-12-03
 - **Status:** accepted
@@ -102,7 +102,7 @@
 
 ---
 
-## ADR-010 â€” Submit on 17 Dec
+## ADR-010 — Submit on 17 Dec
 
 - **Date:** 2026-12-03
 - **Status:** accepted
@@ -112,18 +112,18 @@
 
 ---
 
-## ADR-011 â€” HELD means invoice Received + payment Inflight or Success
+## ADR-011 — HELD means invoice Received + payment Inflight or Success
 
 - **Date:** 2026-12-03
 - **Status:** superseded by ADR-012 (real FNN has no sender session on the merchant node)
-- **Decision:** The `HELD` transition requires `invoiceStatus = Received` and `paymentStatus âˆˆ {Inflight, Success}`.
+- **Decision:** The `HELD` transition requires `invoiceStatus = Received` and `paymentStatus ∈ {Inflight, Success}`.
 - **Context:** The mock E2E exposed a wrong assumption: on a Fiber hold invoice the payer's payment stays `Inflight` while the receiver's invoice is `Received` (the decision window). `Success` only arrives after `settle_invoice`. Requiring `Success` would leave every hold stuck in `AWAITING_PAYMENT`.
 - **Consequences:** The UI shows payment `Inflight` while funds are secured. `get_payment` is still polled so a failure/expiry is visible. The docs and tests were updated.
 - **Source:** `docs/build/hold-invoice`; mock E2E in `docs/evidence/2026-12-03-mock-e2e.md`.
 
 ---
 
-## ADR-012 â€” `HELD` is driven by the invoice, not the sender's payment status
+## ADR-012 — `HELD` is driven by the invoice, not the sender's payment status
 
 - **Date:** 2026-12-04
 - **Status:** accepted (supersedes ADR-011)
@@ -139,7 +139,7 @@
 
 ---
 
-## ADR-013 â€” `DEMO_PAYER` is separate from `DEMO_MODE`
+## ADR-013 — `DEMO_PAYER` is separate from `DEMO_MODE`
 
 - **Date:** 2026-12-04
 - **Status:** accepted
@@ -152,7 +152,7 @@
 
 ---
 
-## ADR-014 â€” Fiber channels must be public for durable routing
+## ADR-014 — Fiber channels must be public for durable routing
 
 - **Date:** 2026-12-04
 - **Status:** accepted
@@ -167,7 +167,7 @@
 
 ---
 
-## ADR-015 â€” CKB (`Fibt`) is the demo rail; RUSD is deferred
+## ADR-015 — CKB (`Fibt`) is the demo rail; RUSD is deferred
 
 - **Date:** 2026-12-04
 - **Status:** accepted
@@ -175,7 +175,7 @@
 - **Context:** The Stable++ RUSD faucet fails every claim with RUSD-contract error 26, including
   a 1 RUSD self-transfer (see `evidence/2026-12-04-rusd-blocked.md`). Project guidance was to
   **use the CKB faucet for now** while the RUSD faucet is fixed. Plan kill-criterion: "No RUSD
-  liquidity by 7 Dec â†’ use CKB (`Fibt`) for the demo and disclose."
+  liquidity by 7 Dec → use CKB (`Fibt`) for the demo and disclose."
 - **Consequences:**
   - The hosted demo runs `DEMO_MODE=false, DEMO_ASSET=CKB` against real FNN.
   - The product thesis stays stablecoin escrow; the settlement asset on testnet is CKB.
@@ -187,7 +187,7 @@
 
 ---
 
-## ADR-016 â€” One asset per deployment, enforced at order time
+## ADR-016 — One asset per deployment, enforced at order time
 
 - **Date:** 2026-12-05
 - **Status:** accepted
@@ -197,7 +197,7 @@
   "contains the asset type" and that users "perform swaps when a channel path with sufficient
   liquidity exists". The data model already stored `asset` on handoffs and orders, but
   `createHandoff` stamped `DEMO_ASSET` while `createOrder` read `getAssetConfig()` and ignored
-  the stored value â€” so a dataset created under one config and served under another could
+  the stored value — so a dataset created under one config and served under another could
   advertise one asset and settle another.
 - **Alternatives rejected:**
   - *Buyer picks the asset.* Requires the seller (or an LP) to hold channels in every accepted
@@ -212,7 +212,7 @@
   - The mention of an asset picker in the roadmap is framed as multi-asset swap support, not as a
     dropdown over assets the deployment cannot settle.
 
-## ADR-017 â€” Meter mode: invoice-free keysend instead of one-way channels
+## ADR-017 — Meter mode: invoice-free keysend instead of one-way channels
 
 - **Date:** 2026-12-05
 - **Status:** accepted

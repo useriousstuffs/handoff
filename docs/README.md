@@ -38,7 +38,9 @@ change, in this order:
    superseded instead of deleting it.
 4. **Status changed?** Update §5 of [`REFERENCE.md`](REFERENCE.md) — it is the one place that is
    meant to be edited for progress.
-5. Run `npm run check`, `npm run build`, and `node tools/check-links.mjs` before committing.
+5. Run `npm run check`, `npm run build`, `node tools/check-links.mjs` and
+   `node tools/check-encoding.mjs` before committing. The encoding check exists because
+   editing text on Windows can double-encode `—`, `·` and `…` into mojibake.
 
 Evidence files are dated and are not rewritten: if a later change invalidates something in one,
 add a "Superseded <date>" note that links to the newer evidence rather than editing history.

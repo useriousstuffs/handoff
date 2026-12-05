@@ -197,7 +197,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
     <div className="mx-auto max-w-[1360px] px-4 sm:px-8 pt-8 pb-10 space-y-8">
       <div className="space-y-1.5 max-w-2xl">
         <div className="font-condensed text-xs font-extrabold uppercase tracking-wider text-[#9E3300]">
-          Seller desk Ãƒâ€šÃ‚Â· Testnet demo
+          Seller desk · Testnet demo
         </div>
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#181818]">
           Create a handoff link
@@ -392,19 +392,19 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                   <div className="flex items-center justify-between text-[#525252]">
                     <span>Buyer locks</span>
                     <span className="font-mono tabular-nums text-[#181818]">
-                      {breakdown.valid ? `${breakdown.amountFormatted} ${assetLabel}` : 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}
+                      {breakdown.valid ? `${breakdown.amountFormatted} ${assetLabel}` : '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[#525252]">
                     <span>{feeBps / 100}% seller fee (only on release)</span>
                     <span className="font-mono tabular-nums">
-                      {breakdown.valid ? `-${breakdown.feeFormatted} ${assetLabel}` : 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}
+                      {breakdown.valid ? `-${breakdown.feeFormatted} ${assetLabel}` : '—'}
                     </span>
                   </div>
                   <div className="ledger-rule pt-1.5 flex items-center justify-between font-bold text-[#181818]">
                     <span>You receive on release</span>
                     <span className="font-mono tabular-nums text-[#0B6E3D]">
-                      {breakdown.valid ? `${breakdown.netFormatted} ${assetLabel}` : 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}
+                      {breakdown.valid ? `${breakdown.netFormatted} ${assetLabel}` : '—'}
                     </span>
                   </div>
                 </div>
@@ -604,7 +604,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                       photos.length < MIN_PHOTOS ? 'text-[#B91C1C]' : 'text-[#525252]'
                     }`}
                   >
-                    {photos.length}/{MAX_PHOTOS} Ãƒâ€šÃ‚Â· min {MIN_PHOTOS}
+                    {photos.length}/{MAX_PHOTOS} · min {MIN_PHOTOS}
                   </span>
                 </div>
 
@@ -641,7 +641,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                       {photos.length > 0 ? 'Add more photos' : 'Choose photos'}
                     </button>
                     <span className="text-xs text-[#525252]">
-                      At least {MIN_PHOTOS} photos Ãƒâ€šÃ‚Â· JPEG, PNG or WebP Ãƒâ€šÃ‚Â· up to 5 MB each
+                      At least {MIN_PHOTOS} photos · JPEG, PNG or WebP · up to 5 MB each
                     </span>
                   </div>
 
@@ -685,7 +685,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                 disabled={submitting}
                 className="min-h-[48px] w-full inline-flex items-center justify-center gap-2 rounded-[14px] bg-[#B23C00] px-5 py-3 font-condensed text-base font-extrabold uppercase tracking-wider text-white sticker-cutout-sm hover:bg-[#9A3300] active:scale-[0.98] transition-all focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#181818] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <span>{submitting ? 'Creating handoffÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦' : 'Create handoff link'}</span>
+                <span>{submitting ? 'Creating handoff…' : 'Create handoff link'}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </form>
@@ -730,7 +730,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                 </div>
               </div>
               <div className="waybill-perforation px-5 py-3.5 bg-[#F4F4F4] rounded-b-[20px] flex items-center justify-between text-xs text-[#525252]">
-                <span>Buyer locks first Ãƒâ€šÃ‚Â· Inspects at meetup</span>
+                <span>Buyer locks first · Inspects at meetup</span>
                 <span className="font-mono font-bold text-[#0B6E3D] tabular-nums">
                   {breakdown.valid ? `Net ${breakdown.netFormatted} ${assetLabel}` : `${feeBps / 100}% seller fee`}
                 </span>

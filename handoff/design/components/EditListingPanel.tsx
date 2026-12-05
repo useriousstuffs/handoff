@@ -82,10 +82,10 @@ export function EditListingPanel({
           </div>
           <h2 className="font-display text-lg font-bold text-[#181818]">
             {mode === 'RENT'
-              ? `Rent only Ã‚Â· ${rentPrice} ${assetLabel}/unit`
+              ? `Rent only · ${rentPrice} ${assetLabel}/unit`
               : mode === 'SALE'
-                ? `Sell only Ã‚Â· ${salePrice} ${assetLabel}`
-                : `Sell ${salePrice} ${assetLabel} Ã‚Â· rent ${rentPrice} ${assetLabel}/unit`}
+                ? `Sell only · ${salePrice} ${assetLabel}`
+                : `Sell ${salePrice} ${assetLabel} · rent ${rentPrice} ${assetLabel}/unit`}
           </h2>
         </div>
         <Pencil className="w-4 h-4 shrink-0 text-[#525252]" aria-hidden="true" />
@@ -174,7 +174,7 @@ export function EditListingPanel({
               disabled={saving || !changed || (sells && !draftSale.trim()) || (rents && !draftRent.trim())}
               className="min-h-[40px] inline-flex items-center gap-2 rounded-[10px] bg-[#1842B6] px-3.5 py-2 text-xs font-bold text-white disabled:opacity-60"
             >
-              {saving ? 'SavingÃ¢â‚¬Â¦' : 'Save terms'}
+              {saving ? 'Saving…' : 'Save terms'}
             </button>
             <button
               type="button"
