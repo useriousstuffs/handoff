@@ -133,6 +133,77 @@ export async function reserveHandoff(handoffId: string): Promise<Handoff> {
   });
 }
 
+export type UpdateHandoffListing = {
+  mode: ListingMode;
+  /** Sale price; absent when the listing is rent-only. */
+  price?: string;
+  /** Per-unit price; absent when the listing is sale-only. */
+  rentPrice?: string;
+};
+
+/**
+ * Edit the mode and prices of an open listing. Refused while a buyer holds it or a meter
+ * is running, because both have already priced what they committed to.
+ */
+export async function updateHandoffListing(
+  handoffId: string,
+  input: UpdateHandoffListing,
+): Promise<Handoff> {
+  return getStore().mutate((db) => {
+    const handoff = db.handoffs.find((candidate) => candidate.id === handoffId);
+    if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+    if (handoff.status !== "OPEN") {
+      throw new AppError("CONFLICT", "Only an open listing can be edited", 409);
+    }
+
+    const activeOrder = db.orders.find(
+      (candidate) =>
+        candidate.handoffId === handoffId &&
+        (candidate.status === "AWAITING_PAYMENT" || candidate.status === "HELD"),
+    );
+    if (activeOrder) {
+      throw new AppError(
+        "CONFLICT",
+        "A buyer is currently holding this listing; finish or cancel that order first",
+        409,
+      );
+    }
+
+    const runningMeter = db.sessions.find(
+      (candidate) => candidate.handoffId === handoffId && candidate.status === "RUNNING",
+    );
+    if (runningMeter) {
+      throw new AppError(
+        "CONFLICT",
+        "Stop the running meter before changing this listing",
+        409,
+      );
+    }
+
+    const previousSalePrice = handoff.price;
+    handoff.mode = input.mode;
+    delete handoff.price;
+    delete handoff.rentPrice;
+    if (input.price) handoff.price = input.price;
+    if (input.rentPrice) handoff.rentPrice = input.rentPrice;
+
+    // A payout invoice encodes the exact net it expects; if the sale side changed or was
+    // removed, the old invoice no longer matches and must be set again.
+    if (handoff.mode === "RENT" || previousSalePrice !== handoff.price) {
+      delete handoff.payoutInvoice;
+    }
+
+    pushEvent(db, {
+      handoffId,
+      type: "handoff.updated",
+      message: `Listing updated to ${handoff.mode}${handoff.price ? ` (sale ${handoff.price})` : ""}${
+        handoff.rentPrice ? ` (rent ${handoff.rentPrice}/unit)` : ""
+      }`,
+    });
+    return handoff;
+  });
+}
+
 export async function setHandoffStatus(
   handoffId: string,
   status: HandoffStatus,

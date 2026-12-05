@@ -6,9 +6,11 @@ import {
   canSell,
   formatMeetupWindow,
   getStatePresentation,
+  listingMode,
 } from '../domain/escrow';
 import { useHandoffStore } from '../state/HandoffStore';
 import { EscrowReceiptCard } from '../components/EscrowReceiptCard';
+import { EditListingPanel } from '../components/EditListingPanel';
 import { MeterPanel } from '../components/MeterPanel';
 import { PayoutPanel } from '../components/PayoutPanel';
 import { ProofDrawer } from '../components/ProofDrawer';
@@ -77,6 +79,21 @@ export function BuyerHandoffPage({
   const breakdown = calculateFeeBreakdown(handoff.priceRusd);
   const sellable = canSell(handoff);
   const rentable = canRent(handoff);
+  const orderActive =
+    handoff.order?.status === 'AWAITING_PAYMENT' || handoff.order?.status === 'HELD';
+  // Name the most actionable reason first: an active hold is temporary and fixable, a
+  // sold/closed listing is not.
+  const editBlocked = orderActive
+    ? 'A buyer is currently holding this listing, so the terms are locked until that order finishes or is cancelled.'
+    : handoff.status !== 'OPEN'
+      ? `This listing is ${
+          handoff.status === 'SOLD'
+            ? 'sold'
+            : handoff.status === 'RESERVED'
+              ? 'reserved'
+              : 'closed'
+        } and can no longer be edited.`
+      : null;
   const gallery = handoff.images?.length
     ? handoff.images
     : handoff.imageUrl
@@ -151,6 +168,16 @@ export function BuyerHandoffPage({
                 ? { payoutPaymentHash: handoff.order.payoutPaymentHash }
                 : {})}
               {...(handoff.order?.lastError ? { lastError: handoff.order.lastError } : {})}
+            />
+          )}
+
+          {viewRole === 'seller' && (
+            <EditListingPanel
+              handoffId={handoff.id}
+              mode={listingMode(handoff)}
+              salePrice={sellable ? handoff.priceRusd : ''}
+              rentPrice={handoff.rentPriceRusd ?? ''}
+              blockedReason={editBlocked}
             />
           )}
         </div>

@@ -247,6 +247,26 @@ export async function createHandoffApi(input: {
   return mapHandoff(handoff, null);
 }
 
+export async function updateHandoffApi(
+  handoffId: string,
+  input: { mode: "SALE" | "RENT" | "BOTH"; salePrice?: string; rentPrice?: string },
+): Promise<HandoffItem> {
+  const sells = input.mode === "SALE" || input.mode === "BOTH";
+  const rents = input.mode === "RENT" || input.mode === "BOTH";
+  const view = await api<{ handoff: ApiHandoff; order: ApiOrder | null }>(
+    `/api/handoffs/${encodeURIComponent(handoffId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        mode: input.mode,
+        ...(sells && input.salePrice ? { salePrice: input.salePrice } : {}),
+        ...(rents && input.rentPrice ? { rentPrice: input.rentPrice } : {}),
+      }),
+    },
+  );
+  return mapHandoff(view.handoff, view.order);
+}
+
 export async function createOrderApi(handoffId: string): Promise<EscrowOrder> {
   const order = await api<ApiOrder>(`/api/handoffs/${encodeURIComponent(handoffId)}/orders`, {
     method: "POST",

@@ -50,6 +50,23 @@ from them.
 | GET | `/api/handoffs` | — | `{ handoffs: Handoff[] }` newest first |
 | POST | `/api/handoffs` | `createHandoffSchema` | the created `Handoff` |
 | GET | `/api/handoffs/:id` | — | `{ handoff, order: PublicOrder \| null }` (active order only) |
+| PATCH | `/api/handoffs/:id` | `updateHandoffSchema` | `{ handoff, order }` with new mode and prices |
+
+`updateHandoffSchema` is the mode/prices subset of the create schema:
+
+```ts
+{ mode: 'SALE' | 'RENT' | 'BOTH', salePrice?: string, rentPrice?: string }
+```
+
+Editing is intentionally narrow — title, description, photos and meetup stay fixed, because a
+link may already be in a buyer's chat. The server refuses (`409`) while:
+
+- the listing is not `OPEN` (reserved, sold or cancelled);
+- a buyer holds it (`AWAITING_PAYMENT` or `HELD`);
+- a meter is running on it.
+
+A sale-price change (or switching to rent-only) clears any stored `payoutInvoice`, because
+that invoice was created for the old net amount and would no longer match.
 
 `createHandoffSchema`:
 

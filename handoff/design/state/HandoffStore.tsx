@@ -15,6 +15,7 @@ import {
   errorScenarioFor,
   loadHandoffsApi,
   setPayoutInvoiceApi,
+  updateHandoffApi,
   payOrderApi,
   releaseOrderApi,
   syncOrderApi,
@@ -60,6 +61,11 @@ interface HandoffContextValue {
   refreshStatus: (handoffId: string) => Promise<void>;
   /** Save the seller's payout invoice; rejects with the server's validation message. */
   setPayoutInvoice: (handoffId: string, payoutInvoice: string) => Promise<void>;
+  /** Update the mode and prices of an open listing; rejects with the server message. */
+  updateListing: (
+    handoffId: string,
+    input: { mode: 'SALE' | 'RENT' | 'BOTH'; salePrice?: string; rentPrice?: string }
+  ) => Promise<void>;
   setScenario: (handoffId: string, scenario: ErrorScenario) => void;
   applyMatrixState: (
     handoffId: string,
@@ -254,6 +260,19 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
       return item;
     },
     []
+  );
+
+  const updateListing = useCallback(
+    async (
+      handoffId: string,
+      input: { mode: 'SALE' | 'RENT' | 'BOTH'; salePrice?: string; rentPrice?: string }
+    ) => {
+      // The server owns the guards (open listing, no active order, no running meter) and
+      // returns a plain-language message when it refuses.
+      const updated = await updateHandoffApi(handoffId, input);
+      upsertHandoff(updated);
+    },
+    [upsertHandoff]
   );
 
   const lockFunds = useCallback(
@@ -498,6 +517,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         createNewHold,
         refreshStatus,
         setPayoutInvoice,
+        updateListing,
         setScenario,
         applyMatrixState,
         resetDemoData,

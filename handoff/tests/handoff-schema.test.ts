@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createHandoffSchema } from "@/lib/http/validation";
+import { createHandoffSchema, updateHandoffSchema } from "@/lib/http/validation";
 
 const base = {
   title: "Coldcard Q",
@@ -110,5 +110,27 @@ describe("createHandoffSchema — listing mode prices", () => {
         images: photos,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("updateHandoffSchema — editing terms", () => {
+  it("accepts a mode with the prices that mode needs", () => {
+    expect(updateHandoffSchema.safeParse({ mode: "SALE", salePrice: "6" }).success).toBe(true);
+    expect(updateHandoffSchema.safeParse({ mode: "RENT", rentPrice: "0.4" }).success).toBe(true);
+    expect(
+      updateHandoffSchema.safeParse({ mode: "BOTH", salePrice: "6", rentPrice: "0.4" }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a mode that is missing its price", () => {
+    expect(updateHandoffSchema.safeParse({ mode: "SALE" }).success).toBe(false);
+    expect(updateHandoffSchema.safeParse({ mode: "RENT", salePrice: "6" }).success).toBe(false);
+    expect(updateHandoffSchema.safeParse({ mode: "BOTH", rentPrice: "0.4" }).success).toBe(false);
+  });
+
+  it("rejects a non-positive or malformed price", () => {
+    expect(updateHandoffSchema.safeParse({ mode: "SALE", salePrice: "0" }).success).toBe(false);
+    expect(updateHandoffSchema.safeParse({ mode: "SALE", salePrice: "abc" }).success).toBe(false);
+    expect(updateHandoffSchema.safeParse({ mode: "RENT", rentPrice: "-1" }).success).toBe(false);
   });
 });

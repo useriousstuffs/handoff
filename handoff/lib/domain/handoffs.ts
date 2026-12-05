@@ -1,4 +1,9 @@
-import { createHandoff as createHandoffRecord, getHandoffView, listHandoffs } from "@/lib/db/repo";
+import {
+  createHandoff as createHandoffRecord,
+  getHandoffView,
+  listHandoffs,
+  updateHandoffListing as updateHandoffListingRecord,
+} from "@/lib/db/repo";
 import type { Handoff, ListingMode } from "@/lib/db/types";
 import { getEnv } from "@/lib/env";
 import { parseUnits } from "@/lib/fiber/amounts";
@@ -57,4 +62,30 @@ export async function createHandoff(input: CreateHandoffInput): Promise<Handoff>
 }
 
 export { getHandoffView, listHandoffs };
+
+export type UpdateHandoffInput = {
+  mode: ListingMode;
+  salePrice?: string | undefined;
+  rentPrice?: string | undefined;
+};
+
+export async function updateHandoffListing(
+  handoffId: string,
+  input: UpdateHandoffInput,
+): Promise<NonNullable<Awaited<ReturnType<typeof getHandoffView>>>> {
+  const sellable = input.mode === "SALE" || input.mode === "BOTH";
+  const rentable = input.mode === "RENT" || input.mode === "BOTH";
+  const price = sellable ? assertPrice("Sale price", input.salePrice) : undefined;
+  const rentPrice = rentable ? assertPrice("Rental price per unit", input.rentPrice) : undefined;
+
+  await updateHandoffListingRecord(handoffId, {
+    mode: input.mode,
+    ...(price ? { price } : {}),
+    ...(rentPrice ? { rentPrice } : {}),
+  });
+
+  const view = await getHandoffView(handoffId);
+  if (!view) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+  return view;
+}
 
