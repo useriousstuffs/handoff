@@ -38,10 +38,23 @@ const listing = listings.find((entry) => entry.status === "OPEN");
 if (!listing) throw new Error("no OPEN listing to meter");
 console.log(`listing ${listing.id} @ ${listing.price} ${listing.asset}/unit`);
 
+// Close a meter left running by an earlier crash so the run is repeatable.
+const existing = await get(`/api/sessions?handoffId=${listing.id}`);
+for (const stale of existing.payload?.data?.sessions ?? []) {
+  if (stale.status === "RUNNING") {
+    const closed = await post(`/api/sessions/${stale.id}/stop`);
+    console.log(`closed stale meter ${stale.id}:`, closed.status);
+  }
+}
+
 const started = await post("/api/sessions", { handoffId: listing.id, maxUnits: 4 });
 console.log("start:", started.status, JSON.stringify(started.payload.data ?? started.payload));
 if (started.status !== 200) process.exit(1);
 const session = started.payload.data;
+
+// A second start on the same handoff must be refused: two meters would bill twice.
+const duplicate = await post("/api/sessions", { handoffId: listing.id, maxUnits: 2 });
+console.log("duplicate start:", duplicate.status, duplicate.payload?.error?.code ?? "-");
 
 const balances = async () => {
   const list = await rpc("list_channels", [{}]);
@@ -84,6 +97,7 @@ const ok =
   finalView.unitsUsed === ticks.length &&
   Math.abs(Number(finalView.spent) - expected) < 1e-9 &&
   finalView.ticks.every((entry) => entry.status === "Success") &&
+  duplicate.status === 409 &&
   after.remote - before.remote === BigInt(Math.round(perUnit * finalView.unitsUsed * 1e8));
 console.log(
   JSON.stringify(

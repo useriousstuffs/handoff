@@ -59,6 +59,11 @@ Routes:
   `GET/POST /api/handoffs`, order create, demo pay, sync, release, and cancel.
 - The backend (`app/api/*`, `lib/domain/*`, `lib/fiber/*`, `scripts/mock-fiber.ts`)
   creates real hold invoices and settles/cancels them on the mock Fiber node.
+- **Meter mode** adds `/api/sessions` (`POST` start, `GET ?handoffId=` list),
+  `/api/sessions/:id/tick` and `/api/sessions/:id/stop`. Each tick is a real
+  invoice-free `send_payment` (`keysend: true`) of the listing price to the merchant
+  node. One meter may run per listing, and a meter idle for 30 minutes is closed so a
+  crashed client cannot block the listing.
 - The `/matrix` page’s state overrides and error-scenario controls remain local-only
   design tools; they do not mutate Fiber.
 - The imported components, CSS, copy, layout, and state presentations are unchanged.

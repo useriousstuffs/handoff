@@ -14,7 +14,7 @@ interface LandingPageProps {
 type FilterTab = 'ALL' | 'OPEN' | 'RESERVED' | 'SOLD';
 type HeroStage = 'LOCK' | 'INSPECT' | 'RELEASE' | 'CANCEL';
 
-function buildHeroStages(assetLabel: string, feeBps: number): Record<
+function buildHeroStages(assetLabel: string, feeBps: number, holdWindowHours: number): Record<
   HeroStage,
   {
     tab: string;
@@ -30,7 +30,7 @@ function buildHeroStages(assetLabel: string, feeBps: number): Record<
   LOCK: {
     tab: '01. Lock',
     tone: 'amber',
-    buyerText: `Locks 5 ${assetLabel} in a 24h hold invoice. Money has not gone to the seller.`,
+    buyerText: `Locks 5 ${assetLabel} in a ${holdWindowHours}h hold invoice. Money has not gone to the seller.`,
     sellerText: 'Sees hold created. Waits for lock confirmation before leaving for meetup.',
   },
   INSPECT: {
@@ -55,7 +55,7 @@ function buildHeroStages(assetLabel: string, feeBps: number): Record<
 }
 
 export function LandingPage({ onNavigate }: LandingPageProps) {
-  const { handoffs, assetLabel, feeBps } = useHandoffStore();
+  const { handoffs, assetLabel, feeBps, holdWindowHours } = useHandoffStore();
   const [filter, setFilter] = useState<FilterTab>('ALL');
   const [heroStage, setHeroStage] = useState<HeroStage>('INSPECT');
 
@@ -76,8 +76,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
     ? calculateFeeBreakdown(featured.priceRusd)
     : null;
 
-  const stageInfo = buildHeroStages(assetLabel, feeBps)[heroStage];
-  const heroStages = buildHeroStages(assetLabel, feeBps);
+  const stageInfo = buildHeroStages(assetLabel, feeBps, holdWindowHours)[heroStage];
+  const heroStages = buildHeroStages(assetLabel, feeBps, holdWindowHours);
   const stageStyle = TONE_STYLES[stageInfo.tone];
 
   return (

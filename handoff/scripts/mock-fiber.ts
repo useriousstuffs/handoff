@@ -314,7 +314,9 @@ function handle(
             funding_udt_type_script: null,
             local_balance: hex(channel.local),
             remote_balance: hex(channel.remote),
-            state: { state_name: "ChannelReady", state_flags: ["PublicChannel"] },
+            // FNN serializes ChannelState as a tag/content enum: flags are a
+            // pipe-joined string (fiber-json-types/src/channel.rs:382).
+            state: { state_name: "ChannelReady", state_flags: "PublicChannel" },
           },
         ],
       };

@@ -144,6 +144,15 @@ This was verified on Windows on 2026-12-04; see
 completed Fiber `Init`. A local direct pair worked. Use a VPS with a public announced
 address for public routing.
 
+**Key provisioning and password rule.** FNN does not generate a key: place a plaintext
+64-hex key (no `0x`) at `<base-dir>/ckb/key` and it encrypts the file on first start
+using `FIBER_SECRET_KEY_PASSWORD` (docs: "the node will automatically encrypt the
+plaintext key file … After this, the ckb/key file will be in encrypted binary format").
+Every restart needs that same password. If it is lost, the identity is unrecoverable —
+this happened to the payer node on 2026-12-05 and it was re-provisioned with a new key
+(pubkey `0391829f9cb468d9a2c63b7a5cfe0df0e0c0618539c1ca86ae1c71f738c87c7389`,
+100 CKB private channel `0x4f32ebb8…`). Keep `data/` backed up.
+
 **Public channel required.** A private channel routes while both nodes stay up, but
 after a restart the graph edge disappears and payments fail with
 `Insufficient balance: max outbound liquidity 0`. Reopen with `--public true` (and

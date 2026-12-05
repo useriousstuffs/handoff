@@ -94,6 +94,18 @@ export function getAssetLabel(): string {
   return assetLabel;
 }
 
+// Hold window in hours, hydrated from the server's final_expiry_delta. Kept beside the
+// asset label so demo copy cannot drift from the configured invoice window.
+let holdWindowHours = 24;
+
+export function setHoldWindowHours(hours: number): void {
+  holdWindowHours = Number.isFinite(hours) && hours > 0 ? hours : 24;
+}
+
+export function getHoldWindowHours(): number {
+  return holdWindowHours;
+}
+
 const SCALE = 100_000_000n; // 8 decimal places (down to 0.00000001 of the asset)
 
 export function parseRusdToUnits(input: string): bigint | null {
@@ -347,7 +359,7 @@ export function getStatePresentation(
       handoffBadge: 'Open',
       orderHeadline: 'Not enough liquidity to lock funds right now.',
       buyerSummary:
-        `The demo channel cannot route ${amountFormatted} ${assetLabel} for a 24h hold right now.`,
+        `The demo channel cannot route ${amountFormatted} ${assetLabel} for a ${holdWindowHours}h hold right now.`,
       sellerSummary: 'Buyer attempted to lock funds, but channel liquidity was insufficient.',
       primaryActionLabel: 'Retry hold',
       secondaryActionLabel: 'Copy invoice for external wallet',
@@ -475,7 +487,7 @@ export function getStatePresentation(
       progressStep: 0,
       technicalPairLabel: 'Invoice: None · Payment: None',
       proofSteps: [
-        { label: 'Payment request', state: 'pending', detail: 'Create a 24h hold invoice' },
+        { label: 'Payment request', state: 'pending', detail: `Create a ${holdWindowHours}h hold invoice` },
         { label: 'Funds received', state: 'pending', detail: 'Locked until meetup' },
         { label: 'Payment in flight', state: 'pending', detail: 'Paused during inspection' },
         { label: 'Settlement released', state: 'pending', detail: 'Moves only on release' },
@@ -494,7 +506,7 @@ export function getStatePresentation(
       primaryActionLabel: 'Create a new hold',
       secondaryActionLabel: null,
       recoveryActionLabel: null,
-      safetyNote: 'Expired invoices cannot settle. Start a fresh 24h hold.',
+      safetyNote: `Expired invoices cannot settle. Start a fresh ${holdWindowHours}h hold.`,
       progressStep: 1,
       technicalPairLabel: `Invoice: Expired · Payment: ${order.paymentStatus}`,
       proofSteps: [
@@ -525,7 +537,7 @@ export function getStatePresentation(
         progressStep: 1,
         technicalPairLabel: `Invoice: ${order.invoiceStatus} · Payment: ${order.paymentStatus}`,
         proofSteps: [
-          { label: 'Payment request', state: 'complete', detail: 'Hold invoice active (24h window)' },
+          { label: 'Payment request', state: 'complete', detail: `Hold invoice active (${holdWindowHours}h window)` },
           { label: 'Funds received', state: 'active', detail: 'Waiting for wallet lock' },
           { label: 'Payment in flight', state: 'pending', detail: 'Not routed yet' },
           { label: 'Settlement released', state: 'pending', detail: 'Locked until inspection' },

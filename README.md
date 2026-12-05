@@ -130,9 +130,14 @@ so these are the only published views.
 | Seller desk | [seller-desk-desktop](docs/screenshots/seller-desk-desktop.png) | [seller-desk-mobile](docs/screenshots/seller-desk-mobile.png) |
 | Checkout | [funds-secured-desktop](docs/screenshots/funds-secured-desktop.png) | [checkout-mobile](docs/screenshots/checkout-mobile.png) |
 | Funds secured | — | [funds-secured-mobile](docs/screenshots/funds-secured-mobile.png) |
+| Meter running | [meter-running](docs/screenshots/meter-running.png) | — |
+| Meter stopped | [meter-stopped](docs/screenshots/meter-stopped.png) | — |
 | Released | — | [released-mobile](docs/screenshots/released-mobile.png) |
 | Refunded | — | [refunded-mobile](docs/screenshots/refunded-mobile.png) |
 | State matrix | [state-matrix-desktop](docs/screenshots/state-matrix-desktop.png) | — |
+
+All screenshots show `DEMO_ASSET=CKB`, so amounts read in CKB. Sold/cancelled states were
+captured in mock mode; the meter shots come from the real FNN testnet rail.
 
 ![Landing page](docs/screenshots/landing-desktop.png)
 

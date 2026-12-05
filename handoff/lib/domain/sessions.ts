@@ -1,4 +1,10 @@
-import { createSessionRecord, getHandoff, getSession, saveSession } from "@/lib/db/repo";
+import {
+  createSessionRecord,
+  getHandoff,
+  getSession,
+  listSessionsForHandoff,
+  saveSession,
+} from "@/lib/db/repo";
 import type { Session } from "@/lib/db/types";
 import { getEnv } from "@/lib/env";
 import { formatUnits, fromHexQuantity, parseUnits, toHexQuantity } from "@/lib/fiber/amounts";
@@ -105,6 +111,11 @@ export async function startSession(input: {
 }): Promise<SessionView> {
   const handoff = await getHandoff(input.handoffId);
   if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+
+  // Metering a finished listing would charge for something no longer on offer.
+  if (handoff.status === "SOLD" || handoff.status === "CANCELLED") {
+    throw new AppError("CONFLICT", "This handoff is closed and cannot be metered", 409);
+  }
 
   const asset = getAssetConfig();
   assertAssetMatchesConfig(handoff.asset, asset.symbol);
@@ -255,4 +266,13 @@ export async function readSession(id: string): Promise<SessionView> {
   const session = await getSession(id);
   if (!session) throw new AppError("NOT_FOUND", "Session not found", 404);
   return toView(session);
+}
+
+/**
+ * Sessions for one listing, newest first. The client needs this after a reload: a
+ * meter that was started in another tab (or before a crash) is only closeable if its
+ * id can be discovered again.
+ */
+export async function listSessions(handoffId: string): Promise<SessionView[]> {
+  return (await listSessionsForHandoff(handoffId)).map(toView);
 }

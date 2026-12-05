@@ -6,10 +6,12 @@ import {
   formatMeetupWindow,
   formatUtcDateTime,
   getAssetLabel,
+  getHoldWindowHours,
   getShortVerificationCode,
   getStatePresentation,
   isMeetupInPast,
   setAssetLabel,
+  setHoldWindowHours,
   validateHandoffDraft,
 } from './escrow';
 
@@ -52,6 +54,24 @@ test('amount labels and hold invoices follow the configured asset', () => {
     setAssetLabel(previous);
   }
 });
+
+test("hold window copy follows the configured hours", () => {
+  const previous = getHoldWindowHours();
+  try {
+    setHoldWindowHours(48);
+    assert.equal(getHoldWindowHours(), 48);
+    const order = createOrderForHandoff({ id: "h-hold-window", priceRusd: "5" });
+    const copy = JSON.stringify([
+      getStatePresentation("OPEN", order, "5", "NONE"),
+      getStatePresentation("RESERVED", order, "5", "NONE"),
+    ]);
+    assert.ok(copy.includes("48h"), "state copy reflects the 48h window");
+    assert.ok(!copy.includes("24h"), "no stale 24h string remains");
+  } finally {
+    setHoldWindowHours(previous);
+  }
+});
+
 
 test('calculateFeeBreakdown handles 5 RUSD and 1,000 RUSD accurately', () => {
   const five = calculateFeeBreakdown('5');

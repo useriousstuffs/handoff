@@ -65,11 +65,24 @@ comment in `lib/domain/orders.ts` now states this instead of quoting one number.
 - `scripts/mock-fiber.ts` uses `fibtmock1…` addresses and a deliberately invalid RUSD
   script, satisfying the "clearly fake placeholder" rule.
 
-## Verification
+## Addendum — 2026-12-05, second sweep
 
-```
-npx tsc --noEmit    clean
-npx vitest run      11 files, 61 tests passed
-npx eslint .        0 errors
-npm run build       succeeds
-```
+Three more issues found by exercising the new meter endpoints, all fixed:
+
+1. **No guard against two meters on one listing.** `POST /api/sessions` could be called
+   twice (double click, or two tabs), billing the same buyer twice. The check now lives
+   inside the JSON store's write lock (`createSessionRecord`), so concurrent starts
+   cannot both pass it. Verified live: second start returns `409 CONFLICT`.
+2. **A crashed client locked a listing forever.** Two aborted E2E runs left sessions in
+   `RUNNING`, and every later start returned 409. A meter with no tick for 30 minutes is
+   now closed as abandoned when the next start evaluates it, and
+   `GET /api/sessions?handoffId=…` lets a reloaded client find and stop the meter it lost.
+3. **Our own mock disagreed with FNN.** `scripts/mock-fiber.ts` returned
+   `state_flags: ["PublicChannel"]` (an array) while real FNN returns a pipe-joined
+   string, so `/api/fiber/status` returned 502 against the mock once the schema was
+   corrected. The mock now matches `channel.rs:382`.
+
+Also refreshed every screenshot in `docs/screenshots` from the current build: the old
+set showed `RUSD` amounts while the README states the rail is CKB. The demo database was
+re-seeded so the landing page shows the four showcase listings with their studio photos.
+

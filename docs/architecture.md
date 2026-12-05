@@ -79,8 +79,10 @@ flowchart TB
    the channel; no CKB transaction is created for the payment.
 7. **Meter** (rental mode) — `POST /api/sessions` picks a ready channel and records the cap;
    `POST /api/sessions/:id/tick` sends one **keysend** payment of the per-unit price to the
-   merchant node and appends it; `POST /api/sessions/:id/stop` closes the session. Ticks are
-   real payments, so nothing is locked up front and there is no refund step.
+   merchant node and appends it; `POST /api/sessions/:id/stop` closes the session;
+   `GET /api/sessions?handoffId=…` lists sessions so a reloaded client can find and close a meter
+   it lost track of. One running meter per listing is enforced inside the store's write lock, and a
+   meter idle for 30 minutes is treated as abandoned so it cannot lock a listing forever.
 8. **Cancel** — `POST /api/orders/:id/cancel` calls `cancel_invoice`; the held TLC is rejected and
    the payer's payment becomes `Failed`.
 9. **Expiry** — when the payment window passes, the server cancels the invoice and re-reads it.

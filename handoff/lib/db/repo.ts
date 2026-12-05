@@ -171,10 +171,38 @@ export async function listEventsForOrder(orderId: string): Promise<Event[]> {
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
+/** A meter with no activity for this long is treated as abandoned. */
+export const STALE_SESSION_MS = 30 * 60 * 1000;
+
+export function lastActivityMs(session: Session): number {
+  const stamps = [session.createdAt, ...session.ticks.map((tick) => tick.at)];
+  return Math.max(...stamps.map((stamp) => Date.parse(stamp) || 0));
+}
+
 export async function createSessionRecord(session: Session): Promise<Session> {
   return getStore().mutate((db) => {
     const handoff = db.handoffs.find((candidate) => candidate.id === session.handoffId);
     if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+
+    // Enforced inside the store's write lock so two concurrent starts cannot both
+    // pass the check and bill the same buyer twice. A meter whose client died is
+    // closed instead of blocking the listing forever.
+    const running = db.sessions.find(
+      (candidate) => candidate.handoffId === session.handoffId && candidate.status === "RUNNING",
+    );
+    if (running) {
+      if (Date.now() - lastActivityMs(running) < STALE_SESSION_MS) {
+        throw new AppError("CONFLICT", "This handoff already has a running meter", 409);
+      }
+      running.status = "COMPLETED";
+      running.stoppedAt = new Date().toISOString();
+      pushEvent(db, {
+        handoffId: running.handoffId,
+        type: "session.abandoned",
+        message: `Closed idle meter ${running.id} after ${running.ticks.length} units`,
+      });
+    }
+
     db.sessions.push(session);
     pushEvent(db, {
       handoffId: session.handoffId,
