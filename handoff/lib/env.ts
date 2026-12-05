@@ -27,6 +27,11 @@ const envSchema = z.object({
   DEMO_ASSET: z.enum(["CKB", "RUSD"]).default("CKB"),
   DEMO_AUTOSEED: z.enum(["true", "false"]).optional(),
   RUSD_TYPE_SCRIPT: z.string().optional(),
+  // Optional shared store for serverless hosts (Vercel KV / Upstash Redis REST).
+  KV_REST_API_URL: z.string().url().optional(),
+  KV_REST_API_TOKEN: z.string().min(1).optional(),
+  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
   FEE_BPS: z.coerce.number().int().min(0).max(1000).default(100),
   PAYER_MAX_FEE_BPS: z.coerce.number().int().min(0).max(1000).default(100),
   PAYMENT_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(600).default(90),
@@ -51,6 +56,8 @@ export type AppEnv = {
   demoAsset: AssetSymbol;
   demoAutoSeed: boolean;
   rusdTypeScript: RusdTypeScript | null;
+  /** Shared JSON-document store when KV/Redis REST is configured; otherwise a file. */
+  kvRest: { url: string; token: string } | null;
   feeBps: number;
   payerMaxFeeBps: number;
   paymentTimeoutSeconds: number;
@@ -59,6 +66,26 @@ export type AppEnv = {
 };
 
 let cached: AppEnv | null = null;
+
+/**
+ * Vercel KV and Upstash both expose the same REST protocol. Either pair of
+ * variables turns the file store into a shared one; without them the app keeps
+ * using `DATA_DIR`.
+ */
+function resolveKvRest(value: {
+  KV_REST_API_URL?: string | undefined;
+  KV_REST_API_TOKEN?: string | undefined;
+  UPSTASH_REDIS_REST_URL?: string | undefined;
+  UPSTASH_REDIS_REST_TOKEN?: string | undefined;
+}): { url: string; token: string } | null {
+  if (value.KV_REST_API_URL && value.KV_REST_API_TOKEN) {
+    return { url: value.KV_REST_API_URL, token: value.KV_REST_API_TOKEN };
+  }
+  if (value.UPSTASH_REDIS_REST_URL && value.UPSTASH_REDIS_REST_TOKEN) {
+    return { url: value.UPSTASH_REDIS_REST_URL, token: value.UPSTASH_REDIS_REST_TOKEN };
+  }
+  return null;
+}
 
 export function getEnv(): AppEnv {
   if (cached) return cached;
@@ -104,6 +131,7 @@ export function getEnv(): AppEnv {
     demoAutoSeed: value.DEMO_AUTOSEED
       ? value.DEMO_AUTOSEED === "true"
       : Boolean(process.env.VERCEL),
+    kvRest: resolveKvRest(value),
     rusdTypeScript,
     feeBps: value.FEE_BPS,
     payerMaxFeeBps: value.PAYER_MAX_FEE_BPS,

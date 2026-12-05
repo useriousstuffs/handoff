@@ -18,14 +18,66 @@ export function resolveDbPath(dataDir: string): string {
   return path.resolve(process.cwd(), dataDir, "db.json");
 }
 
+/** Key used when the store lives in Redis/KV instead of a file. */
+const REMOTE_KEY = "handoff:db";
+
+export type RemoteStoreConfig = {
+  /** REST endpoint, e.g. `https://xxx.upstash.io` (KV_REST_API_URL). */
+  url: string;
+  token: string;
+};
+
 export class JsonStore {
   private writeChain: Promise<void> = Promise.resolve();
 
-  constructor(private readonly filePath: string) {}
+  constructor(
+    private readonly filePath: string,
+    private readonly remote: RemoteStoreConfig | null = null,
+  ) {}
+
+  /**
+   * A serverless host has no shared disk: `/tmp` is per instance and disappears on
+   * a cold start. When a KV/Redis REST endpoint is configured, the whole document
+   * is stored under one key instead, so every instance sees the same data.
+   */
+  private async remoteCommand<T>(command: string[]): Promise<T> {
+    const remote = this.remote;
+    if (!remote) throw new Error("remote store is not configured");
+    const response = await fetch(remote.url, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${remote.token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(command),
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      throw new Error(`KV ${command[0]} failed with HTTP ${response.status}`);
+    }
+    const payload = (await response.json()) as { result?: T; error?: string };
+    if (payload.error) throw new Error(`KV ${command[0]} failed: ${payload.error}`);
+    return payload.result as T;
+  }
 
   async read(): Promise<Db> {
+    if (this.remote) {
+      const raw = await this.remoteCommand<string | null>(["GET", REMOTE_KEY]);
+      if (!raw) return emptyDb();
+      return this.parse(raw);
+    }
+
     try {
       const raw = await fs.readFile(this.filePath, "utf8");
+      return this.parse(raw);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyDb();
+      throw error;
+    }
+  }
+
+  private parse(raw: string): Db {
+    try {
       const parsed = JSON.parse(raw) as Partial<Db>;
       return {
         version: 1,
@@ -36,12 +88,11 @@ export class JsonStore {
         events: parsed.events ?? [],
       };
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyDb();
       if (error instanceof SyntaxError) {
-        // A corrupt data file is an operator problem, not a client error. Say so
+        // A corrupt data blob is an operator problem, not a client error. Say so
         // explicitly instead of letting a bare SyntaxError surface as bad input.
         throw new Error(
-          `Data file is not valid JSON (${this.filePath}). Fix or remove it before retrying.`,
+          `Stored data is not valid JSON (${this.remote ? REMOTE_KEY : this.filePath}). Fix or remove it before retrying.`,
         );
       }
       throw error;
@@ -63,9 +114,15 @@ export class JsonStore {
   }
 
   private async write(db: Db): Promise<void> {
+    const body = JSON.stringify(db, null, 2);
+    if (this.remote) {
+      await this.remoteCommand(["SET", REMOTE_KEY, body]);
+      return;
+    }
+
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
     const tempPath = `${this.filePath}.${process.pid}.tmp`;
-    await fs.writeFile(tempPath, JSON.stringify(db, null, 2), "utf8");
+    await fs.writeFile(tempPath, body, "utf8");
     await fs.rename(tempPath, this.filePath);
   }
 }

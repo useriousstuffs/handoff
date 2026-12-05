@@ -13,6 +13,7 @@ external service, while keeping the real-Fiber path unchanged.
 | `handoff/lib/env.ts` | `FIBER_RPC_URL` / `PAYER_RPC_URL` accept `demo` and default to it when `VERCEL` is set; `DATA_DIR` defaults to `/tmp/handoff` there; new `DEMO_AUTOSEED` (default true on Vercel). |
 | `handoff/lib/domain/demo-listings.ts` | New. Seeds the four showcase listings with meetup windows relative to today and photos that ship in `public/`. Re-seeds when no `OPEN` listing remains, so a shared demo cannot be consumed permanently. |
 | `handoff/lib/domain/uploads.ts`, `handoff/lib/http/validation.ts` | Listing photos may be an uploaded file (`/api/uploads/<name>.<ext>`) or a bundled image (`/src/assets/images/<name>.<ext>`); both patterns reject traversal and other extensions. |
+| `handoff/lib/db/store.ts` | `JsonStore` can persist the whole document over a KV/Redis REST API (`KV_REST_API_URL` / `KV_REST_API_TOKEN`, or the Upstash equivalents) instead of `DATA_DIR`; without those variables nothing changes. |
 | `handoff/lib/domain/status.ts` | `/api/fiber/status` reports `demoMode: true` whenever the rail is `demo`, even if `DEMO_MODE=false`; a simulation is never presented as a live node. |
 | `handoff/app/api/handoffs/route.ts`, `.../[id]/route.ts` | Call `ensureDemoListings()` before reading, so a cold instance is never an empty catalogue. |
 | `handoff/.env.example`, `README.md`, `docs/deployment.md`, `docs/architecture.md` | Document the Vercel shape and its caveats. |
@@ -64,6 +65,34 @@ sessions              RUNNING -> tick -> COMPLETED, spent 0.1
 The first deployed build (before this default existed) answered `status: "degraded"` with
 `fiber: null` because `FIBER_RPC_URL` fell back to `127.0.0.1:8227`. That is the failure this
 default removes.
+
+### Shared store (KV) — cold-start survival
+
+A fake Redis REST endpoint on `127.0.0.1:8899` (GET/SET command arrays, bearer token) stood in for
+Vercel KV. Two app processes were started against it with **different, empty** data directories,
+i.e. the second run is a cold start:
+
+```text
+process A (DATA_DIR=./data/kv-a)   listings=4 open=4
+                                   order ord_0f34c4fe5c534ecaa24bc259 -> RELEASED
+process B (DATA_DIR=./data/kv-b)   total=4 open=3
+                                   listing ho_acefd2a2bd6b4e5d8db5bbee -> SOLD
+                                   order -> RELEASED
+```
+
+Nothing was copied between the two data directories, so B read the state from KV. Without KV the
+same restart returns a fresh catalogue with different ids.
+
+The live deployment (`handoff-3.vercel.app`) was checked before and after the Vercel default:
+
+```text
+before  GET /api/health        status=degraded fiber=null
+after   GET /api/health        status=ok demoMode=true fnn=0.10.1 channels=1
+        GET /api/handoffs      4 listings, OPEN
+        api flow               5 sequential create->pay->release runs, all 200
+        browser                Lock->Pay->Release hangs when a cold start swaps the
+                               instance between clicks (state is in /tmp)
+```
 
 Real mode after the refactor (FNN 0.10.1 on 8227/8237):
 

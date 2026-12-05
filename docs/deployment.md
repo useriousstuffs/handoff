@@ -39,7 +39,7 @@ Know what it is:
 | Caveat | Effect |
 |---|---|
 | `demo` rail is in-process, one per instance | A payment must be completed on the instance that created the invoice. A single browser session normally stays on one warm instance; a cold start between two clicks can surface `invoice not found`. Real Fiber mode does not have this limit. |
-| `/tmp` is ephemeral | Each cold start begins with an empty store and re-seeds the listings. Orders, edits and uploaded photos do not survive a restart or redeploy. |
+| `/tmp` is ephemeral | Each cold start begins with an empty store and re-seeds the listings. Orders, edits and uploaded photos do not survive a restart or redeploy — unless a KV store is configured (below). |
 | Listings are consumed by releases | A release marks the listing `SOLD`. When no `OPEN` listing remains, the next catalogue read seeds four fresh ones, so the demo never runs dry. |
 | No real payments | The demo rail simulates FNN; nothing settles on CKB. The UI reports the rail through `/api/fiber/status` (`demoMode: true`). |
 | Uploaded photos | Written to `/tmp/handoff/uploads`; served only while that instance lives. Seeded listings use bundled images, so they always render. |
@@ -47,6 +47,24 @@ Know what it is:
 To run **real Fiber** from Vercel, replace the two `demo` values with publicly reachable FNN
 endpoints (with `FIBER_RPC_TOKEN` / `PAYER_RPC_TOKEN`) and set `DEMO_MODE=false`. The nodes must be
 reachable from the internet — see [Fiber node setup](#fiber-node-setup) below.
+
+### Persistence on Vercel (optional KV)
+
+Without a shared store the JSON document lives in `/tmp`, so a cold start returns an empty
+catalogue (re-seeded with new ids) and any open order disappears. That is fine for a quick look
+and not fine for a demo a judge walks through slowly.
+
+Attach a KV store and the whole document moves behind it, no code change:
+
+1. Vercel → your project → **Storage** → **Create Database** → **Upstash for Redis** (free tier is
+   enough), or add the Upstash integration from the Marketplace.
+2. Connect it to the project. Vercel injects `KV_REST_API_URL` and `KV_REST_API_TOKEN`
+   (Upstash injects `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`); either pair is read.
+3. Redeploy.
+
+`lib/db/store.ts` then reads and writes one key (`handoff:db`) over the REST API instead of the
+file. Writes are last-write-wins, which is acceptable for a demo store and documented in
+[architecture.md](architecture.md); a real deployment still needs a database with transactions.
 
 ## Build and run
 

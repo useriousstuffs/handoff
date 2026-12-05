@@ -17,7 +17,10 @@ import type {
 let store: JsonStore | null = null;
 
 export function getStore(): JsonStore {
-  if (!store) store = new JsonStore(resolveDbPath(getEnv().dataDir));
+  if (!store) {
+    const env = getEnv();
+    store = new JsonStore(resolveDbPath(env.dataDir), env.kvRest);
+  }
   return store;
 }
 

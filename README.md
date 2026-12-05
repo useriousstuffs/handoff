@@ -635,10 +635,11 @@ NEXT_PUBLIC_APP_URL=https://<project>.vercel.app
 `demo` runs the rail in process (`lib/fiber/demo-rail.ts`) — the same logic the HTTP simulator in
 `scripts/mock-fiber.ts` wraps — so the hosted demo needs no Fiber node and no network.
 
-Caveats, stated plainly: `/tmp` is ephemeral (orders, edits and uploads reset on a cold start), and
-because the rail is per instance, a payment should be completed in the same session that created
-the invoice. Nothing settles on CKB in this mode. Details:
-[docs/deployment.md](docs/deployment.md).
+Caveats, stated plainly: `/tmp` is ephemeral, so orders, edits and uploads reset on a cold start
+(the listings re-seed themselves); and because the rail is per instance, a payment should be
+completed in the same session that created the invoice. Nothing settles on CKB in this mode.
+Attaching a KV store (Vercel → Storage → Upstash for Redis) makes the data persist across cold
+starts with no code change. Details: [docs/deployment.md](docs/deployment.md).
 
 ### Server — real Fiber mode
 
