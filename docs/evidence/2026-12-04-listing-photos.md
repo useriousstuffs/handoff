@@ -65,6 +65,31 @@ console   0 errors
 Build: `next build` clean, including the Turbopack trace warning fix
 (`turbopackIgnore` on the dynamic upload path).
 
+## Real testnet verification (photos plus Fiber)
+
+`npm run e2e:real` and `npm run e2e:real:cancel` were updated to upload two photos before creating
+the listing, then ran against the live FNN v0.10.1 testnet nodes.
+
+| Flow | Listing | Payment hash | Result |
+|---|---|---|---|
+| Release | `ho_a0c906a46fc045b1ad94effd` | `0x767a4404d5c22efe9b7a2c9015f6620c24fe2008e967fa0d33f831585f185819` | `RELEASED`, invoice `Paid`, payment `Success` |
+| Refund | `ho_2b03d8f768e54b9dbfae8daa` | `0xfd44f4fb51577be6674837718df65fd1a68d6b5b3710f45d1aeb882efef45070` | `CANCELLED`, invoice `Cancelled`, payment `Failed`, listing re-opened |
+
+Both listings expose exactly two images and both images are served:
+
+```
+ho_a0c906a46fc045b1ad94effd status=SOLD images=2
+  200 image/png /api/uploads/3c5d24fb-adc3-4ffc-a954-f0748f1dbbb6.png
+  200 image/png /api/uploads/f6f9fa57-cf0a-40a0-acb2-8dc5f8a5021d.png
+ho_2b03d8f768e54b9dbfae8daa status=OPEN images=2
+  200 image/png /api/uploads/0eac63eb-ae21-40fd-a621-27bc5f3b6cff.png
+  200 image/png /api/uploads/3ffa9a7b-5325-4df8-806a-22f0dc1a521f.png
+files on disk: 4
+```
+
+This closes the loop: the two-photo rule, local storage and serving work in the same run that
+settles and refunds a real Fiber hold invoice.
+
 ## Known limits
 
 - Photos are files on the local disk, not object storage; a multi-instance deployment needs shared
