@@ -14,7 +14,7 @@ interface LandingPageProps {
 type FilterTab = 'ALL' | 'OPEN' | 'RESERVED' | 'SOLD';
 type HeroStage = 'LOCK' | 'INSPECT' | 'RELEASE' | 'CANCEL';
 
-function buildHeroStages(assetLabel: string): Record<
+function buildHeroStages(assetLabel: string, feeBps: number): Record<
   HeroStage,
   {
     tab: string;
@@ -23,6 +23,9 @@ function buildHeroStages(assetLabel: string): Record<
     sellerText: string;
   }
 > {
+  // Worked example for the preview: 5 units minus the configured seller fee.
+  const netAfterFee = (5 * (10_000 - feeBps)) / 10_000;
+  const netLabel = netAfterFee.toFixed(2).replace(/\.?0+$/, '');
   return {
   LOCK: {
     tab: '01. Lock',
@@ -40,7 +43,7 @@ function buildHeroStages(assetLabel: string): Record<
     tab: '03. Release',
     tone: 'blue',
     buyerText: 'Taps Release and confirms finality. Settlement clears in seconds.',
-    sellerText: `Receives 4.95 ${assetLabel} net (1% seller fee) immediately on release.`,
+    sellerText: `Receives ${netLabel} ${assetLabel} net (${feeBps / 100}% seller fee) immediately on release.`,
   },
   CANCEL: {
     tab: 'Cancel',
@@ -52,7 +55,7 @@ function buildHeroStages(assetLabel: string): Record<
 }
 
 export function LandingPage({ onNavigate }: LandingPageProps) {
-  const { handoffs, assetLabel } = useHandoffStore();
+  const { handoffs, assetLabel, feeBps } = useHandoffStore();
   const [filter, setFilter] = useState<FilterTab>('ALL');
   const [heroStage, setHeroStage] = useState<HeroStage>('INSPECT');
 
@@ -73,8 +76,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
     ? calculateFeeBreakdown(featured.priceRusd)
     : null;
 
-  const stageInfo = buildHeroStages(assetLabel)[heroStage];
-  const heroStages = buildHeroStages(assetLabel);
+  const stageInfo = buildHeroStages(assetLabel, feeBps)[heroStage];
+  const heroStages = buildHeroStages(assetLabel, feeBps);
   const stageStyle = TONE_STYLES[stageInfo.tone];
 
   return (
@@ -103,7 +106,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 onClick={() => setHeroStage('INSPECT')}
               />
               <VinylSticker
-                label="1% Seller Fee"
+                label={`${feeBps / 100}% Seller Fee`}
                 color="canary"
                 rotateClass="rotate-2"
                 onClick={() => onNavigate('/sell')}
@@ -441,10 +444,10 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               Micro-routing
             </div>
             <h3 className="font-display text-lg font-bold text-[#181818]">
-              1% works even on $5
+              {feeBps / 100}% works even on $5
             </h3>
             <p className="text-sm leading-relaxed text-[#454545]">
-              Payment channel routing costs fractions of a cent, so a flat 1% seller fee works equally well on a 5 {assetLabel} trade or a 3,400 {assetLabel} Leica.
+              Payment channel routing costs fractions of a cent, so a flat {feeBps / 100}% seller fee works equally well on a 5 {assetLabel} trade or a 3,400 {assetLabel} Leica.
             </p>
           </div>
         </div>

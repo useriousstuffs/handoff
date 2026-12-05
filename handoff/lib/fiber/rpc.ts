@@ -79,10 +79,11 @@ const channelSchema = z
     state: z
       .object({
         state_name: z.string().optional(),
-        // FNN 0.10.1 returns an array for steady states ("PublicChannel") but a
-        // pipe-joined string for transitional ones ("OUR_INIT_SENT|INIT_SENT").
-        // Requiring an array made list_channels throw for any negotiating channel.
-        state_flags: z.union([z.array(z.string()), z.string()]).optional(),
+        // `ChannelState` uses `#[serde(tag = "state_name", content = "state_flags")]`
+        // (fiber-json-types/src/channel.rs:382), and the flags are serialized as a
+        // single pipe-joined string ("OUR_INIT_SENT|INIT_SENT"). Flag-less states
+        // (ChannelReady, Stale) omit the field entirely. It is never an array.
+        state_flags: z.string().optional(),
       })
       .passthrough()
       .optional(),

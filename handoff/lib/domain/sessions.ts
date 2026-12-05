@@ -177,12 +177,16 @@ export async function tickSession(id: string): Promise<SessionView> {
 
   let payment;
   try {
+    // Same fee policy as the escrow rail: an explicit `max_fee_amount` derived from
+    // PAYER_MAX_FEE_BPS, because FNN's default is `max_fee_rate` 5 per thousand
+    // (0.5%) with no absolute cap (`fiber-json-types/src/payment.rs:209`).
+    const maxFee = (amount * BigInt(env.payerMaxFeeBps)) / 10_000n;
     payment = await getPayerClient().sendPayment({
       target_pubkey: session.targetPubkey,
       amount: toHexQuantity(amount),
       keysend: true,
       ...(asset.udtTypeScript ? { udt_type_script: asset.udtTypeScript } : {}),
-      max_fee_amount: toHexQuantity((amount * BigInt(env.feeBps)) / 10_000n + 1_000_000n),
+      max_fee_amount: toHexQuantity(maxFee > 0n ? maxFee : 1n),
       timeout: toHexQuantity(BigInt(env.paymentTimeoutSeconds)),
     });
     payment = await waitForPayment(payment.payment_hash);

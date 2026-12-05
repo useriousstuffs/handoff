@@ -35,8 +35,8 @@ import { isPast, isoAfterSeconds } from "@/lib/utils/time";
 import { transition } from "./state-machine";
 import { sellerFee } from "./fees";
 
-const PAYMENT_WINDOW_SECONDS = 900;
-const HOLD_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const PAYMENT_WINDOW_SECONDS = 900;
+export const HOLD_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 // Settlement is confirmed asynchronously, so give the node a moment to report
 // `Paid` instead of persisting a stale `Received` on the receipt.
@@ -101,8 +101,8 @@ export async function createOrder(handoffId: string, buyerLabel: string): Promis
     description: `Handoff: ${handoff.title}`,
     payment_hash: paymentHash,
     hash_algorithm: "sha256",
-    // `expiry` is in seconds and `final_expiry_delta` in milliseconds.
-    // FNN 0.10.1 accepts final_expiry_delta in [9,600,000 ms, 14 days]; 24h is in range.
+    // `expiry` in seconds, `final_expiry_delta` in milliseconds; bounds are
+    // documented at buildPaymentParams below.
     expiry: toHexQuantity(BigInt(PAYMENT_WINDOW_SECONDS)),
     final_expiry_delta: toHexQuantity(BigInt(HOLD_WINDOW_MS)),
     allow_trampoline_routing: true,
@@ -229,6 +229,16 @@ export async function releaseOrder(orderId: string): Promise<Order> {
 }
 
 /**
+ * Invoice windows, both sourced from FNN 0.10.1 rather than guessed:
+ *
+ * - `expiry` is in **seconds** (`fiber-json-types/src/invoice.rs`: "The expiry time of
+ *   the invoice, in seconds").
+ * - `final_expiry_delta` is in **milliseconds**. The RPC validates it against
+ *   `MIN_TLC_EXPIRY_DELTA` (= 1 commitment epoch x 4h x 2/3 = 9,600,000 ms) and
+ *   `MAX_PAYMENT_TLC_EXPIRY_LIMIT` (14 days), see `fiber-lib/src/rpc/invoice.rs:242-252`.
+ *   Note the struct doc comment says "Minimal value is 16 hours"; the code that
+ *   actually rejects the request uses 9,600,000 ms. 24h satisfies both readings.
+ *
  * `send_payment` fee/timeout are explicit: FNN defaults to `max_fee_rate` 5 per
  * thousand (0.5%) and no timeout, which is opaque for a demo. `max_fee_amount`
  * is in shannons (or UDT base units) and `timeout` in seconds.

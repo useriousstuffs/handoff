@@ -43,6 +43,8 @@ export function EscrowReceiptCard({
   const {
     demoMode,
     assetLabel,
+    feeBps,
+    holdWindowHours,
     demoWalletBalanceRusd,
     isBusyId,
     busyActionLabel,
@@ -284,7 +286,7 @@ export function EscrowReceiptCard({
 
           <div className="ledger-rule pt-3 space-y-1.5 text-xs">
             <div className="flex items-center justify-between text-[#525252]">
-              <span>1% seller fee (paid on release)</span>
+              <span>{feeBps / 100}% seller fee (paid on release)</span>
               <span className="font-mono tabular-nums">
                 {breakdown.feeFormatted} {assetLabel}
               </span>
@@ -308,7 +310,7 @@ export function EscrowReceiptCard({
           errorScenario !== 'EXPIRED_WHILE_POLLING' && (
             <div className="space-y-3">
               <CopyableField
-                label="Hold invoice (24h lock)"
+                label={`Hold invoice (${holdWindowHours}h lock)`}
                 value={handoff.order.invoice}
                 accessibleName="Copy hold invoice"
                 forceCopyFailure={forceCopyFail}

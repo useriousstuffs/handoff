@@ -58,6 +58,14 @@ Explorer: `https://explorer.nervos.org/aggron` · Dashboard: `https://dashboard.
   for `accept_channel` (`fiber/config.rs:183-198`). The docs' "the acceptor does not
   contribute any funds" does not hold in 0.10.1, so meter mode reuses a ready channel
   instead. See `evidence/2026-12-05-meter-mode.md`.
+- **`state_flags` is a string, not an array.** `ChannelState` is
+  `#[serde(tag = "state_name", content = "state_flags")]` (`channel.rs:382`), so flags
+  serialize as `"OUR_INIT_SENT|INIT_SENT"` and `ChannelReady`/`Stale` omit the field
+  entirely. Requiring an array made `list_channels` throw once any channel was mid-open.
+- **Fees are explicit.** `send_payment` defaults to `max_fee_rate` 5 per thousand (0.5%)
+  with no absolute cap (`payment.rs:209`), so both rails send `max_fee_amount` derived
+  from `PAYER_MAX_FEE_BPS` and a `timeout` in seconds. Full audit:
+  `evidence/2026-12-05-fiber-api-audit.md`.
 
 ### Units verified against the v0.10.1 docs
 

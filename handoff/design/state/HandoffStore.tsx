@@ -30,6 +30,10 @@ interface HandoffContextValue {
   handoffs: HandoffItem[];
   demoMode: boolean;
   assetLabel: string;
+  /** Seller fee in basis points, from deployment config. */
+  feeBps: number;
+  /** Hold invoice window in hours, from the server's final_expiry_delta. */
+  holdWindowHours: number;
   demoWalletBalanceRusd: string;
   isBusyId: string | null;
   busyActionLabel: string | null;
@@ -107,6 +111,9 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
   const [busyActionLabel, setBusyActionLabel] = useState<string | null>(null);
   // Ticker for amounts; hydrated from the node's configured asset.
   const [assetLabel, setAssetLabelState] = useState(getAssetLabel());
+  // Fee and hold window are server config, not design copy: hydrate them so the
+  // receipt never claims "1%" when FEE_BPS says something else.
+  const [deployment, setDeployment] = useState({ feeBps: 100, holdWindowHours: 24 });
 
   // Persist to localStorage
   useEffect(() => {
@@ -125,13 +132,22 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     fetch('/api/health', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { data?: { demoPayer?: boolean; asset?: string } } | null) => {
+      .then((payload: { data?: { demoPayer?: boolean; asset?: string; feeBps?: number; holdWindowHours?: number } } | null) => {
         const demoPayer = payload?.data?.demoPayer;
         const asset = payload?.data?.asset;
+        const feeBps = payload?.data?.feeBps;
+        const holdWindowHours = payload?.data?.holdWindowHours;
         if (cancelled) return;
         if (typeof asset === 'string') {
           setAssetLabel(asset);
           setAssetLabelState(getAssetLabel());
+        }
+        if (typeof feeBps === 'number' || typeof holdWindowHours === 'number') {
+          setDeployment((prev) => ({
+            feeBps: typeof feeBps === 'number' ? feeBps : prev.feeBps,
+            holdWindowHours:
+              typeof holdWindowHours === 'number' ? holdWindowHours : prev.holdWindowHours,
+          }));
         }
         if (typeof demoPayer !== 'boolean') return;
         setState((prev) =>
@@ -446,6 +462,8 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         handoffs: state.handoffs,
         demoMode: state.demoMode,
         assetLabel,
+        feeBps: deployment.feeBps,
+        holdWindowHours: deployment.holdWindowHours,
         demoWalletBalanceRusd: state.demoWalletBalanceRusd,
         isBusyId,
         busyActionLabel,

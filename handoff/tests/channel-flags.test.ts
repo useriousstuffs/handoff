@@ -8,13 +8,15 @@ const reply = (result: unknown) =>
   });
 
 describe("list_channels response shape", () => {
-  it("accepts array flags and transitional pipe-joined string flags", async () => {
+  it("accepts a flag-less ChannelReady and a pipe-joined transitional flag string", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       reply({
         channels: [
           {
+            // ChannelReady carries no flags at all: ChannelState is a
+            // tag/content enum, so `state_flags` is absent.
             channel_id: "0x01",
-            state: { state_name: "ChannelReady", state_flags: ["PublicChannel"] },
+            state: { state_name: "ChannelReady" },
             local_balance: "0x1",
             remote_balance: "0x0",
           },
@@ -31,6 +33,7 @@ describe("list_channels response shape", () => {
 
     const channels = await new FiberRpcClient("http://127.0.0.1:1").listChannels();
     expect(channels.channels).toHaveLength(2);
+    expect(channels.channels[0]?.state?.state_flags).toBeUndefined();
     expect(channels.channels[1]?.state?.state_flags).toBe("OUR_INIT_SENT|INIT_SENT");
 
     vi.unstubAllGlobals();

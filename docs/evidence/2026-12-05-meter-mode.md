@@ -71,11 +71,22 @@ UI: `Start meter` → ticks every 4s → badge `METER RUNNING`, `2/4 units used`
 
 ## Bug found while testing: `state_flags` shape
 
-A negotiating channel returns `"state_flags": "OUR_INIT_SENT|INIT_SENT"` (a string),
-while steady channels return `["PublicChannel"]` (an array). Our Zod schema required an
-array, so `list_channels` threw and every Fiber-dependent route returned
-`502 FIBER_RPC_ERROR`. Fixed with a union in `lib/fiber/rpc.ts` and a regression test in
-`tests/channel-flags.test.ts`.
+`ChannelState` is a serde **tag/content** enum:
+
+```rust
+#[serde(tag = "state_name", content = "state_flags")]
+pub enum ChannelState { … }   // fiber-json-types/src/channel.rs:382
+```
+
+So `state_flags` is a single pipe-joined string when the state carries flags
+(`"OUR_INIT_SENT|INIT_SENT"`) and is **absent** for `ChannelReady` / `Stale`. It is never
+an array, despite the docs example showing `["PublicChannel"]`.
+
+Our schema originally required an array. That never surfaced while every channel was
+`ChannelReady` (no field at all), but the moment a channel entered `NegotiatingFunding`
+the parse threw and every Fiber-dependent route answered `502 FIBER_RPC_ERROR`. Fixed to
+`z.string().optional()` in `lib/fiber/rpc.ts`, with `tests/channel-flags.test.ts` covering
+both shapes.
 
 ## What this does not do
 

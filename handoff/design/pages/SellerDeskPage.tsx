@@ -46,7 +46,7 @@ const ACCEPTED_PHOTOS = ['image/jpeg', 'image/png', 'image/webp'];
 type PhotoDraft = { file: File; url: string };
 
 export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
-  const { handoffs, createHandoff, assetLabel } = useHandoffStore();
+  const { handoffs, createHandoff, assetLabel, feeBps } = useHandoffStore();
 
   const [title, setTitle] = useState('');
   const [priceRusd, setPriceRusd] = useState('');
@@ -333,7 +333,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[#525252]">
-                    <span>1% seller fee (only on release)</span>
+                    <span>{feeBps / 100}% seller fee (only on release)</span>
                     <span className="font-mono tabular-nums">
                       {breakdown.valid ? `-${breakdown.feeFormatted} ${assetLabel}` : '—'}
                     </span>
@@ -607,7 +607,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
               <div className="waybill-perforation px-5 py-3.5 bg-[#F4F4F4] rounded-b-[20px] flex items-center justify-between text-xs text-[#525252]">
                 <span>Buyer locks first · Inspects at meetup</span>
                 <span className="font-mono font-bold text-[#0B6E3D] tabular-nums">
-                  {breakdown.valid ? `Net ${breakdown.netFormatted} ${assetLabel}` : '1% seller fee'}
+                  {breakdown.valid ? `Net ${breakdown.netFormatted} ${assetLabel}` : `${feeBps / 100}% seller fee`}
                 </span>
               </div>
             </div>

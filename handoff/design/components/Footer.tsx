@@ -1,10 +1,12 @@
 import { HandoffWordmarkSvg, VinylSticker } from './StickerArt';
+import { useHandoffStore } from '../state/HandoffStore';
 
 interface FooterProps {
   onNavigate: (path: string) => void;
 }
 
 export function Footer({ onNavigate }: FooterProps) {
+  const { feeBps, holdWindowHours } = useHandoffStore();
   return (
     <footer className="bg-[#575757] text-[#F2F2F2] mt-20 pt-10 overflow-hidden">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-8 space-y-10">
@@ -56,7 +58,7 @@ export function Footer({ onNavigate }: FooterProps) {
           </nav>
 
           <div className="md:col-span-4 md:text-right font-condensed text-xs font-bold uppercase tracking-wider text-[#E5E5E5]">
-            1% seller fee · 0 chargebacks · 24h hold window
+            {feeBps / 100}% seller fee · 0 chargebacks · {holdWindowHours}h hold window
           </div>
         </div>
 
@@ -75,7 +77,7 @@ export function Footer({ onNavigate }: FooterProps) {
               onClick={() => onNavigate('/matrix')}
             />
             <VinylSticker
-              label="1% Seller Fee"
+              label={`${feeBps / 100}% Seller Fee`}
               color="mint"
               rotateClass="rotate-3"
               onClick={() => onNavigate('/sell')}
@@ -88,7 +90,7 @@ export function Footer({ onNavigate }: FooterProps) {
               className="hidden sm:inline-flex"
             />
             <VinylSticker
-              label="24H Hold Window"
+              label={`${holdWindowHours}H Hold Window`}
               color="canary"
               rotateClass="rotate-6"
               onClick={() => onNavigate('/h/h-coldcard-5')}

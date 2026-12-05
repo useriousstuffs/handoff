@@ -73,8 +73,8 @@ export type SendPaymentParams = {
 
 export type ChannelState = {
   state_name?: string;
-  /** Array for steady states, pipe-joined string for transitional ones. */
-  state_flags?: string[] | string;
+  /** Pipe-joined flags, e.g. "OUR_INIT_SENT|INIT_SENT". Absent on ChannelReady/Stale. */
+  state_flags?: string;
 };
 
 export type Channel = {
