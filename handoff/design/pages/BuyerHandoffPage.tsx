@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Calendar, MapPin, Package, ShieldCheck, User } from 'lucide-react';
 import {
   calculateFeeBreakdown,
+  canRent,
+  canSell,
   formatMeetupWindow,
   getStatePresentation,
 } from '../domain/escrow';
@@ -23,7 +25,7 @@ export function BuyerHandoffPage({
   initialViewRole = 'buyer',
   onNavigate,
 }: BuyerHandoffPageProps) {
-  const { getHandoff, demoMode } = useHandoffStore();
+  const { getHandoff, demoMode, assetLabel } = useHandoffStore();
   const [viewRole, setViewRole] = useState<'buyer' | 'seller'>(initialViewRole);
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -73,6 +75,8 @@ export function BuyerHandoffPage({
   }
 
   const breakdown = calculateFeeBreakdown(handoff.priceRusd);
+  const sellable = canSell(handoff);
+  const rentable = canRent(handoff);
   const gallery = handoff.images?.length
     ? handoff.images
     : handoff.imageUrl
@@ -116,14 +120,30 @@ export function BuyerHandoffPage({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-20 space-y-6">
-          <EscrowReceiptCard
-            handoff={handoff}
-            viewRole={viewRole}
-            onChangeRole={setViewRole}
-          />
+          {sellable ? (
+            <EscrowReceiptCard
+              handoff={handoff}
+              viewRole={viewRole}
+              onChangeRole={setViewRole}
+            />
+          ) : (
+            <section className="rounded-[18px] bg-white p-5 sm:p-6 shadow-[0_2px_10px_rgba(0,0,0,0.06)] space-y-2">
+              <div className="font-condensed text-xs font-extrabold uppercase tracking-wider text-[#1842B6]">
+                Rent-only listing
+              </div>
+              <h2 className="font-display text-lg font-bold text-[#181818]">
+                This link is metered
+              </h2>
+              <p className="text-sm leading-relaxed text-[#454545]">
+                There is no escrow on this listing. Start the meter below: each unit is one{' '}
+                {assetLabel} payment straight to the owner, nothing is locked up front, and the
+                meter stops at the cap you authorise.
+              </p>
+            </section>
+          )}
 
           {/* Sits next to the receipt so the seller sees where the money goes. */}
-          {viewRole === 'seller' && (
+          {sellable && viewRole === 'seller' && (
             <PayoutPanel
               handoffId={handoff.id}
               {...(handoff.payoutInvoice ? { payoutInvoice: handoff.payoutInvoice } : {})}
@@ -259,7 +279,9 @@ export function BuyerHandoffPage({
 
           <MeterPanel
             handoffId={handoff.id}
-            enabled={handoff.status === 'OPEN' || handoff.status === 'RESERVED'}
+            enabled={
+              rentable && (handoff.status === 'OPEN' || handoff.status === 'RESERVED')
+            }
           />
         </div>
       </div>

@@ -92,6 +92,16 @@ export async function createOrder(handoffId: string, buyerLabel: string): Promis
   const asset = getAssetConfig();
   // Fail before touching the node: a mismatched listing must not mint an invoice.
   assertAssetMatchesConfig(handoff.asset, asset.symbol);
+
+  const mode = handoff.mode ?? "BOTH";
+  if (mode === "RENT" || !handoff.price) {
+    throw new AppError(
+      "CONFLICT",
+      "This listing is for rent only — lock it with the meter instead of escrow.",
+      409,
+    );
+  }
+
   const currency = await getInvoiceCurrency();
   const amount = parseUnits(handoff.price, asset.decimals);
   if (amount <= 0n) throw new AppError("VALIDATION_ERROR", "Price must be greater than zero", 400);
@@ -351,9 +361,16 @@ export async function setPayoutInvoice(
   assertAssetMatchesConfig(handoff.asset, getAssetConfig().symbol);
 
   const active = await getActiveOrderForHandoff(handoffId);
+  if (!active && !handoff.price) {
+    throw new AppError(
+      "CONFLICT",
+      "Rent-only listings pay the owner per unit; there is no escrow payout to set.",
+      409,
+    );
+  }
   const expectedNet = active
     ? netFor(active.amount, active.fee)
-    : parseUnits(handoff.price) - sellerFee(parseUnits(handoff.price), getEnv().feeBps);
+    : parseUnits(handoff.price!) - sellerFee(parseUnits(handoff.price!), getEnv().feeBps);
 
   await assertPayoutInvoice(payoutInvoice, expectedNet);
   await setPayoutInvoiceRecord(handoffId, payoutInvoice);

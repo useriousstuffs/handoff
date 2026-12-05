@@ -44,7 +44,9 @@ interface HandoffContextValue {
   createHandoff: (input: {
     title: string;
     description: string;
+    mode: 'SALE' | 'RENT' | 'BOTH';
     priceRusd: string;
+    rentPriceRusd?: string;
     meetupPlace: string;
     meetupStartsAt: string;
     meetupEndsAt: string;
@@ -239,7 +241,9 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
     async (input: {
       title: string;
       description: string;
+      mode: 'SALE' | 'RENT' | 'BOTH';
       priceRusd: string;
+      rentPriceRusd?: string;
       meetupPlace: string;
       meetupStartsAt: string;
       meetupEndsAt: string;

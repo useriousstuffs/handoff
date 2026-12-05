@@ -18,7 +18,10 @@ type ApiHandoff = {
   sellerId: string;
   title: string;
   description: string;
-  price: string;
+  /** Sale price; absent on a rent-only listing. */
+  price?: string;
+  rentPrice?: string;
+  mode?: "SALE" | "RENT" | "BOTH";
   asset: "CKB" | "RUSD";
   images?: string[];
   payoutInvoice?: string;
@@ -143,11 +146,17 @@ function mapHandoff(handoff: ApiHandoff, order: ApiOrder | null): HandoffItem {
     : meta?.imageUrl
       ? [meta.imageUrl]
       : [];
+  // Rent-only listings have no sale price; show the per-unit price in its place.
+  const displayPrice = handoff.price ?? handoff.rentPrice ?? "0";
   return {
     id: handoff.id,
     title: handoff.title,
     description: handoff.description,
-    priceRusd: calculateFeeBreakdown(handoff.price).amountFormatted,
+    priceRusd: calculateFeeBreakdown(displayPrice).amountFormatted,
+    ...(handoff.rentPrice
+      ? { rentPriceRusd: calculateFeeBreakdown(handoff.rentPrice).amountFormatted }
+      : {}),
+    ...(handoff.mode ? { mode: handoff.mode } : {}),
     meetupPlace: handoff.location,
     meetupStartsAt: handoff.meetupStart,
     meetupEndsAt: handoff.meetupEnd,
@@ -210,18 +219,24 @@ export async function uploadListingPhotos(files: File[]): Promise<string[]> {
 export async function createHandoffApi(input: {
   title: string;
   description: string;
+  mode: "SALE" | "RENT" | "BOTH";
   priceRusd: string;
+  rentPriceRusd?: string;
   meetupPlace: string;
   meetupStartsAt: string;
   meetupEndsAt: string;
   images: string[];
 }): Promise<HandoffItem> {
+  const sells = input.mode === "SALE" || input.mode === "BOTH";
+  const rents = input.mode === "RENT" || input.mode === "BOTH";
   const handoff = await api<ApiHandoff>("/api/handoffs", {
     method: "POST",
     body: JSON.stringify({
       title: input.title,
       description: input.description,
-      price: input.priceRusd,
+      mode: input.mode,
+      ...(sells ? { salePrice: input.priceRusd } : {}),
+      ...(rents && input.rentPriceRusd ? { rentPrice: input.rentPriceRusd } : {}),
       meetupStart: new Date(input.meetupStartsAt).toISOString(),
       meetupEnd: new Date(input.meetupEndsAt).toISOString(),
       location: input.meetupPlace,

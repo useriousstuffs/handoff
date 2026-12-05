@@ -63,7 +63,12 @@ export interface HandoffItem {
   id: string;
   title: string;
   description: string;
+  /** Sale price; on a rent-only listing this mirrors the per-unit price for display. */
   priceRusd: string;
+  /** Per-unit rental price, when the listing can be rented. */
+  rentPriceRusd?: string;
+  /** Which flows the listing supports. Missing means BOTH (legacy rows). */
+  mode?: 'SALE' | 'RENT' | 'BOTH';
   meetupPlace: string;
   meetupStartsAt: string;
   meetupEndsAt: string;
@@ -232,6 +237,7 @@ export interface HandoffValidationResult {
   errors: {
     title?: string;
     priceRusd?: string;
+    rentPriceRusd?: string;
     meetupPlace?: string;
     meetupStartsAt?: string;
     meetupEndsAt?: string;
@@ -242,10 +248,32 @@ export interface HandoffValidationResult {
   };
 }
 
+export type ListingMode = 'SALE' | 'RENT' | 'BOTH';
+
+/** Legacy listings predate modes and support both flows. */
+export function listingMode(item: Pick<HandoffItem, 'mode'>): ListingMode {
+  return item.mode ?? 'BOTH';
+}
+
+export function canSell(item: Pick<HandoffItem, 'mode'>): boolean {
+  const mode = listingMode(item);
+  return mode === 'SALE' || mode === 'BOTH';
+}
+
+export function canRent(item: Pick<HandoffItem, 'mode'>): boolean {
+  const mode = listingMode(item);
+  return mode === 'RENT' || mode === 'BOTH';
+}
+
 export function validateHandoffDraft(
   draft: {
     title: string;
+    /** Sale price. Required for SALE and BOTH; ignored for RENT. */
     priceRusd: string;
+    /** Per-unit rental price. Required for RENT and BOTH. */
+    rentPriceRusd?: string;
+    /** Defaults to SALE so callers that predate modes keep working. */
+    mode?: ListingMode;
     meetupPlace: string;
     meetupStartsAt: string;
     meetupEndsAt: string;
@@ -255,6 +283,9 @@ export function validateHandoffDraft(
 ): HandoffValidationResult {
   const errors: HandoffValidationResult['errors'] = {};
   const warnings: HandoffValidationResult['warnings'] = {};
+  const mode: ListingMode = draft.mode ?? 'SALE';
+  const sells = mode === 'SALE' || mode === 'BOTH';
+  const rents = mode === 'RENT' || mode === 'BOTH';
 
   const title = draft.title.trim();
   if (!title) {
@@ -263,11 +294,22 @@ export function validateHandoffDraft(
     errors.title = 'Keep the item title under 120 characters.';
   }
 
-  const units = parseRusdToUnits(draft.priceRusd);
-  if (units === null || units <= 0n) {
-    errors.priceRusd = `Enter a valid ${assetLabel} amount greater than 0.`;
-  } else if (units > 1_000_000n * SCALE) {
-    errors.priceRusd = `Testnet handoffs are capped at 1,000,000 ${assetLabel}.`;
+  if (sells) {
+    const units = parseRusdToUnits(draft.priceRusd);
+    if (units === null || units <= 0n) {
+      errors.priceRusd = `Enter a valid ${assetLabel} amount greater than 0.`;
+    } else if (units > 1_000_000n * SCALE) {
+      errors.priceRusd = `Testnet handoffs are capped at 1,000,000 ${assetLabel}.`;
+    }
+  }
+
+  if (rents) {
+    const rentUnits = parseRusdToUnits(draft.rentPriceRusd ?? '');
+    if (rentUnits === null || rentUnits <= 0n) {
+      errors.rentPriceRusd = `Enter a valid ${assetLabel} price per unit greater than 0.`;
+    } else if (rentUnits > 1_000_000n * SCALE) {
+      errors.rentPriceRusd = `Testnet rentals are capped at 1,000,000 ${assetLabel} per unit.`;
+    }
   }
 
   if (!draft.meetupPlace.trim()) {

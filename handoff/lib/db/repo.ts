@@ -3,7 +3,16 @@ import { AppError } from "@/lib/http/errors";
 import { newId } from "@/lib/utils/ids";
 import { nowIso } from "@/lib/utils/time";
 import { JsonStore, resolveDbPath } from "./store";
-import type { Db, Event, Handoff, HandoffStatus, Order, Seller, Session } from "./types";
+import type {
+  Db,
+  Event,
+  Handoff,
+  HandoffStatus,
+  ListingMode,
+  Order,
+  Seller,
+  Session,
+} from "./types";
 
 let store: JsonStore | null = null;
 
@@ -60,7 +69,11 @@ export type CreateHandoffRecord = {
   sellerName?: string;
   title: string;
   description: string;
-  price: string;
+  /** Sale price; required unless the listing is rent-only. */
+  price?: string;
+  /** Per-unit rental price; required unless the listing is sale-only. */
+  rentPrice?: string;
+  mode: ListingMode;
   asset: Handoff["asset"];
   images?: string[];
   meetupStart: string;
@@ -86,7 +99,9 @@ export async function createHandoff(input: CreateHandoffRecord): Promise<Handoff
       sellerId: seller.id,
       title: input.title,
       description: input.description,
-      price: input.price,
+      ...(input.price ? { price: input.price } : {}),
+      ...(input.rentPrice ? { rentPrice: input.rentPrice } : {}),
+      mode: input.mode,
       asset: input.asset,
       ...(input.images && input.images.length > 0 ? { images: input.images } : {}),
       meetupStart: input.meetupStart,

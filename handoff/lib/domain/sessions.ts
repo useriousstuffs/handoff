@@ -152,9 +152,18 @@ export async function startSession(input: {
     throw new AppError("VALIDATION_ERROR", `Authorise ${MIN_UNITS}-${MAX_UNITS} units`, 400);
   }
 
-  const tickAmount = parseUnits(handoff.price, asset.decimals);
+  const mode = handoff.mode ?? "BOTH";
+  if (mode === "SALE" || !handoff.rentPrice) {
+    throw new AppError(
+      "CONFLICT",
+      "This listing is for sale only — buy it with escrow instead of metering it.",
+      409,
+    );
+  }
+
+  const tickAmount = parseUnits(handoff.rentPrice, asset.decimals);
   if (tickAmount <= 0n) {
-    throw new AppError("VALIDATION_ERROR", "Price must be greater than zero", 400);
+    throw new AppError("VALIDATION_ERROR", "Rental price must be greater than zero", 400);
   }
 
   const [channels, escrowInfo] = await Promise.all([

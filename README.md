@@ -89,14 +89,18 @@ Funds secured → Release** (or **Cancel and refund**).
 ### What Handoff is
 
 Handoff is a payment product for **in-person physical trades**, built on Fiber Network. It
-gives a private seller one reusable link that does two jobs:
+gives a private seller one reusable link that does two jobs — and the seller chooses which
+jobs the link does when creating it:
 
 1. **Sell it now — escrow.** The buyer locks the asking price in a Fiber hold invoice; the
    seller can prove the money exists before travelling; the buyer inspects the item and
    releases, or cancels and gets the money back.
 2. **Rent it by the unit — meter.** The buyer authorises a number of units. The app pays the
-   seller one invoice-free Fiber payment per unit, stops at the authorised cap, and nothing
-   is deposited or refunded.
+   seller one invoice-free Fiber payment per unit at the rental price, stops at the
+   authorised cap, and nothing is deposited or refunded.
+
+A listing is created as *Sell only*, *Rent only* or *Sell or rent*. A sell-only link refuses
+the meter, a rent-only link refuses escrow, and a both link accepts either.
 
 Both modes share the same listing, the same in-person meetup, and the same Fiber channel
 between the buyer's node and the merchant's node. What changes is the payment primitive:
@@ -149,6 +153,7 @@ The rental mode extends the same audience to people who own gear but will not se
 | Capability | State |
 |---|---|
 | Listing with 2–6 validated photos and a shareable link | Working |
+| Listing mode: sell only, rent only, or both — with separate sale and per-unit prices | Working |
 | Hold-invoice escrow: create, pay, observe `Received`, release, cancel, expire | Working on real testnet |
 | Meter: start, per-unit keysend ticks, server-side cap, stop, resume after reload | Working on real testnet |
 | `/rent` page: meter-first entry point with live pricing and rentable listings | Working |
@@ -189,7 +194,8 @@ the caveat that today's payer is operated by the platform.
 | State matrix | Visits `/matrix` | Documents every order, invoice and payment state with its recovery path | Implemented |
 | RUSD pricing | Runs with `DEMO_ASSET=RUSD` | UDT type script is passed through invoices and payments | Limited — real RUSD is blocked by the Stable++ faucet |
 | One asset per deployment | Runs with any `DEMO_ASSET` | The ticker and every amount label follow the configured asset; `createOrder` rejects a listing stamped with another asset (`409 CONFLICT`) before any invoice is minted | Implemented (ADR-016) |
-| **Meter mode** | A renter opens `/rent`, picks a listing, chooses units and presses **Start meter** | Repeated **keysend** payments (invoice-free) of `price` per unit from the renter's node to the owner's node, capped at the authorised units; **Stop meter** ends it. Metered units pay the full listing price — the 1% fee applies to escrow releases only | Implemented — proven on real testnet (`METER=PASS`) |
+| **Meter mode** | A renter opens `/rent`, picks a listing, chooses units and presses **Start meter** | Repeated **keysend** payments (invoice-free) of `rentPrice` per unit from the renter's node to the owner's node, capped at the authorised units; **Stop meter** ends it. Metered units pay the full rental price — the 1% fee applies to escrow releases only | Implemented — proven on real testnet (`METER=PASS`) |
+| **Listing mode** | Seller picks *Sell only*, *Rent only* or *Sell or rent* on the create form, with a separate sale price and per-unit rental price | `createHandoffSchema` stores `mode` plus only the prices that apply; order/meter/payout each refuse the wrong mode with `409` | Implemented (`MODES=PASS`, `UI_MODES=PASS`) |
 | Public relay routing | — | Multi-hop payments through public relays | Not implemented — needs a publicly reachable node |
 | Browser wallet | — | JoyID/CCC connection instead of the demo payer | Not implemented |
 | Seller payout | Seller pastes a Fiber invoice for the exact net amount (seller copy of the handoff page) | `POST /api/handoffs/:id/payout` parses it with `parse_invoice`, checks currency, CKB-vs-UDT and the exact net, stores it on the listing; release settles the hold and pays that invoice from the escrow node | Implemented |
@@ -207,6 +213,7 @@ so these are the only published views.
 | Landing | [landing-desktop](docs/screenshots/landing-desktop.png) | [landing-mobile](docs/screenshots/landing-mobile.png) |
 | Rent it (`/rent`) | [rent-desktop](docs/screenshots/rent-desktop.png) | [rent-mobile](docs/screenshots/rent-mobile.png) |
 | Seller desk | [seller-desk-desktop](docs/screenshots/seller-desk-desktop.png) | [seller-desk-mobile](docs/screenshots/seller-desk-mobile.png) |
+| Listing mode selector | [seller-mode](docs/screenshots/seller-mode.png) | — |
 | Checkout | [funds-secured-desktop](docs/screenshots/funds-secured-desktop.png) | [checkout-mobile](docs/screenshots/checkout-mobile.png) |
 | Funds secured | — | [funds-secured-mobile](docs/screenshots/funds-secured-mobile.png) |
 | Seller payout (seller copy) | [payout-panel](docs/screenshots/payout-panel.png) | — |

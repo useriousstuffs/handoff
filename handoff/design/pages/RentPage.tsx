@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { ArrowRight, Clock, Timer, Wallet } from 'lucide-react';
+import { canRent } from '../domain/escrow';
 import { useHandoffStore } from '../state/HandoffStore';
 import { HandoffCard } from '../components/HandoffCard';
 import { EmptyReceiptIllustration } from '../components/SealMark';
@@ -17,10 +18,11 @@ interface RentPageProps {
 export function RentPage({ onNavigate }: RentPageProps) {
   const { handoffs, assetLabel, feeBps } = useHandoffStore();
   const rentable = useMemo(
-    () => handoffs.filter((entry) => entry.status === 'OPEN'),
+    () => handoffs.filter((entry) => entry.status === 'OPEN' && canRent(entry)),
     [handoffs]
   );
   const featured = rentable[0];
+  const featuredRent = featured ? (featured.rentPriceRusd ?? featured.priceRusd) : '0';
 
   return (
     <div className="space-y-16 sm:space-y-20 pb-8">
@@ -93,13 +95,13 @@ export function RentPage({ onNavigate }: RentPageProps) {
                     <div className="flex items-center justify-between gap-3 py-2">
                       <dt className="text-[#525252]">Price per unit</dt>
                       <dd className="font-mono font-bold text-[#181818] tabular-nums">
-                        {featured.priceRusd} {assetLabel}
+                        {featuredRent} {assetLabel}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 py-2">
                       <dt className="text-[#525252]">Four units</dt>
                       <dd className="font-mono font-bold text-[#181818] tabular-nums">
-                        {(Number(featured.priceRusd.replace(/,/g, '')) * 4).toFixed(2)} {assetLabel}
+                        {(Number(featuredRent.replace(/,/g, '')) * 4).toFixed(2)} {assetLabel}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 py-2">

@@ -6,6 +6,7 @@ import {
   formatMeetupWindow,
   getShortVerificationCode,
   getStatePresentation,
+  listingMode,
 } from '../domain/escrow';
 import { StatusLabel, TONE_STYLES } from './StatusIndicator';
 import { useHandoffStore } from '../state/HandoffStore';
@@ -24,6 +25,8 @@ export function HandoffCard({
   const { assetLabel } = useHandoffStore();
   const [imgFailed, setImgFailed] = useState(false);
   const breakdown = calculateFeeBreakdown(handoff.priceRusd);
+  const rentOnly = listingMode(handoff) === 'RENT';
+  const displayPrice = rentOnly ? (handoff.rentPriceRusd ?? handoff.priceRusd) : handoff.priceRusd;
   const presentation = getStatePresentation(
     handoff.status,
     handoff.order,
@@ -59,11 +62,13 @@ export function HandoffCard({
         <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
           <div className="text-right">
             <div className="font-display text-lg font-extrabold text-[#181818] tabular-nums">
-              {breakdown.amountFormatted}{' '}
+              {displayPrice}{' '}
               <span className="font-mono text-xs font-medium text-[#525252]">{assetLabel}</span>
             </div>
             <div className="font-mono text-xs text-[#525252] tabular-nums">
-              Net {breakdown.netFormatted} {assetLabel}
+              {rentOnly
+                ? 'per unit · no deposit'
+                : `Net ${breakdown.netFormatted} ${assetLabel}`}
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-[#9E3300]" aria-hidden="true" />
@@ -106,8 +111,11 @@ export function HandoffCard({
 
         {/* Price Sticker in Bottom-Right */}
         <span className="absolute bottom-3 right-3 inline-flex items-baseline gap-1 rounded-[10px] bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#181818] shadow-md tabular-nums">
-          <span>{breakdown.amountFormatted}</span>
-          <span className="text-[11px] text-[#525252]">{assetLabel}</span>
+          <span>{displayPrice}</span>
+          <span className="text-[11px] text-[#525252]">
+            {assetLabel}
+            {rentOnly ? ' /unit' : ''}
+          </span>
         </span>
       </div>
 

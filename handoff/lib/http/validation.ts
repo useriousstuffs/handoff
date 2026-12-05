@@ -32,7 +32,9 @@ export const createHandoffSchema = z
   .object({
     title: z.string().trim().min(3).max(120),
     description: z.string().trim().min(3).max(600),
-    price: priceSchema,
+    mode: z.enum(["SALE", "RENT", "BOTH"]),
+    salePrice: priceSchema.optional(),
+    rentPrice: priceSchema.optional(),
     meetupStart: z.string().datetime(),
     meetupEnd: z.string().datetime(),
     location: z.string().trim().min(3).max(140),
@@ -48,6 +50,22 @@ export const createHandoffSchema = z
         code: z.ZodIssueCode.custom,
         path: ["meetupEnd"],
         message: "Meetup end must be after the start",
+      });
+    }
+
+    // A listing must carry a price for every flow it enables, and only those.
+    if ((value.mode === "SALE" || value.mode === "BOTH") && !value.salePrice) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["salePrice"],
+        message: "Set the sale price for a listing you can sell",
+      });
+    }
+    if ((value.mode === "RENT" || value.mode === "BOTH") && !value.rentPrice) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["rentPrice"],
+        message: "Set the rental price per unit for a listing you can rent",
       });
     }
   });

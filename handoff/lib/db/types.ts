@@ -3,6 +3,9 @@ import type { AssetSymbol } from "@/lib/types";
 
 export type HandoffStatus = "OPEN" | "RESERVED" | "SOLD" | "CANCELLED";
 
+/** What a listing can be used for. BOTH is the default for rows created before modes existed. */
+export type ListingMode = "SALE" | "RENT" | "BOTH";
+
 export type OrderStatus =
   | "AWAITING_PAYMENT"
   | "HELD"
@@ -22,7 +25,12 @@ export type Handoff = {
   sellerId: string;
   title: string;
   description: string;
-  price: string;
+  /** Sale price. Absent on a rent-only listing. */
+  price?: string;
+  /** Per-unit rental price. Absent on a sale-only listing. */
+  rentPrice?: string;
+  /** Which flows this listing supports. Legacy rows read as BOTH. */
+  mode?: ListingMode;
   asset: AssetSymbol;
   /** Uploaded listing photos, served from /api/uploads/<name>. */
   images?: string[];

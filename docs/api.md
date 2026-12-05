@@ -57,7 +57,9 @@ from them.
 {
   title: string            // 3..120
   description: string      // 3..600
-  price: string            // /^\d+(\.\d{1,8})?$/, > 0
+  mode: 'SALE' | 'RENT' | 'BOTH'
+  salePrice?: string       // required for SALE and BOTH, ignored for RENT
+  rentPrice?: string       // per unit, required for RENT and BOTH, ignored for SALE
   meetupStart: string      // ISO datetime
   meetupEnd: string        // ISO datetime, after meetupStart
   location: string         // 3..140
@@ -66,8 +68,17 @@ from them.
 }
 ```
 
-The listing's `asset` is **not** client-supplied: `createHandoff` stamps
-`DEMO_ASSET` so a listing can never advertise an asset the deployment cannot settle.
+A listing declares what it is for. `SALE` stores a sale price only, `RENT` stores a
+per-unit price only, `BOTH` stores both. The server drops the price that does not apply, and
+every flow checks the mode before doing anything:
+
+- `POST /handoffs/:id/orders` on a rent-only listing → `409` ("This listing is for rent
+  only");
+- `POST /api/sessions` on a sale-only listing → `409` ("This listing is for sale only");
+- `POST /handoffs/:id/payout` on a rent-only listing → `409` (there is no escrow payout).
+
+The listing's `asset` is **not** client-supplied: `createHandoff` stamps `DEMO_ASSET` so a
+listing can never advertise an asset the deployment cannot settle.
 
 ## Orders (escrow)
 

@@ -23,6 +23,10 @@ const PRICES: Record<"RUSD" | "CKB", [string, string, string, string]> = {
 const asset = process.env.DEMO_ASSET === "CKB" ? "CKB" : "RUSD";
 const [p1, p2, p3, p4] = PRICES[asset];
 
+// Every showcase listing supports both flows: a sale price and a cheaper per-unit rent.
+const RENT_FACTOR = 0.2;
+const rentFor = (sale: string) => (Number(sale.replace(/,/g, "")) * RENT_FACTOR).toFixed(2);
+
 const items = [
   {
     title: "Coldcard Q Hardware Signer (Sealed)",
@@ -93,10 +97,15 @@ async function main(): Promise<void> {
     const images = await uploadPair(PHOTO_SETS[index] ?? PHOTO_SETS[0]!);
     const handoff = await createHandoff({
       ...item,
+      mode: "BOTH",
+      salePrice: item.price,
+      rentPrice: rentFor(item.price),
       ...(images.length > 0 ? { images } : {}),
       sellerName: "Demo seller",
     });
-    process.stdout.write(`seeded ${handoff.id} — ${handoff.title} (${handoff.price} ${env.demoAsset})\n`);
+    process.stdout.write(
+      `seeded ${handoff.id} — ${handoff.title} (sale ${handoff.price}, rent ${handoff.rentPrice}/unit ${env.demoAsset})\n`,
+    );
   }
 }
 

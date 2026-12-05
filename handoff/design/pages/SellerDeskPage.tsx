@@ -13,6 +13,7 @@ import {
   HandoffItem,
   calculateFeeBreakdown,
   formatMeetupWindow,
+  listingMode,
   validateHandoffDraft,
 } from '../domain/escrow';
 import { useHandoffStore } from '../state/HandoffStore';
@@ -38,6 +39,12 @@ function defaultEndLocal(): string {
 }
 
 const PRICE_PRESETS = ['5', '100', '500', '1250'];
+const RENT_PRESETS = ['0.1', '0.5', '1', '2.5'];
+const MODE_OPTIONS: Array<{ value: 'SALE' | 'RENT' | 'BOTH'; label: string; hint: string }> = [
+  { value: 'SALE', label: 'Sell only', hint: 'Escrow link' },
+  { value: 'RENT', label: 'Rent only', hint: 'Meter link' },
+  { value: 'BOTH', label: 'Sell or rent', hint: 'Both flows' },
+];
 const MIN_PHOTOS = 2;
 const MAX_PHOTOS = 6;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -49,7 +56,9 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
   const { handoffs, createHandoff, assetLabel, feeBps } = useHandoffStore();
 
   const [title, setTitle] = useState('');
+  const [mode, setMode] = useState<'SALE' | 'RENT' | 'BOTH'>('BOTH');
   const [priceRusd, setPriceRusd] = useState('');
+  const [rentPriceRusd, setRentPriceRusd] = useState('');
   const [meetupPlace, setMeetupPlace] = useState('');
   const [meetupStartsAt, setMeetupStartsAt] = useState(defaultStartLocal);
   const [meetupEndsAt, setMeetupEndsAt] = useState(defaultEndLocal);
@@ -66,16 +75,21 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
     () =>
       validateHandoffDraft({
         title,
+        mode,
         priceRusd,
+        rentPriceRusd,
         meetupPlace,
         meetupStartsAt,
         meetupEndsAt,
         description,
       }),
-    [title, priceRusd, meetupPlace, meetupStartsAt, meetupEndsAt, description]
+    [title, mode, priceRusd, rentPriceRusd, meetupPlace, meetupStartsAt, meetupEndsAt, description]
   );
 
+  const sells = mode === 'SALE' || mode === 'BOTH';
+  const rents = mode === 'RENT' || mode === 'BOTH';
   const breakdown = useMemo(() => calculateFeeBreakdown(priceRusd), [priceRusd]);
+  const rentBreakdown = useMemo(() => calculateFeeBreakdown(rentPriceRusd), [rentPriceRusd]);
 
   // Release object URLs when the selection changes or the page unmounts.
   useEffect(() => {
@@ -138,7 +152,9 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
       const created = await createHandoff({
         title,
         description,
+        mode,
         priceRusd,
+        ...(rents ? { rentPriceRusd } : {}),
         meetupPlace,
         meetupStartsAt,
         meetupEndsAt,
@@ -149,6 +165,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
       setCreatedItem(created);
       setTitle('');
       setPriceRusd('');
+      setRentPriceRusd('');
       setMeetupPlace('');
       setDescription('');
       setSubmittedAttempt(false);
@@ -166,6 +183,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
   const shareUrl = createdItem
     ? `${typeof window !== 'undefined' ? window.location.origin : 'https://handoff.demo'}/h/${createdItem.id}`
     : '';
+  const createdMode = createdItem ? listingMode(createdItem) : 'BOTH';
 
   const previewWindow =
     meetupStartsAt && meetupEndsAt && !validation.errors.meetupEndsAt
@@ -179,13 +197,13 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
     <div className="mx-auto max-w-[1360px] px-4 sm:px-8 pt-8 pb-10 space-y-8">
       <div className="space-y-1.5 max-w-2xl">
         <div className="font-condensed text-xs font-extrabold uppercase tracking-wider text-[#9E3300]">
-          Seller desk · Testnet demo
+          Seller desk Ãƒâ€šÃ‚Â· Testnet demo
         </div>
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#181818]">
           Create a handoff link
         </h1>
         <p className="text-sm sm:text-base text-[#383838]">
-          Set your {assetLabel} price and public meetup details. Share the waybill link so the buyer locks funds before you leave home.
+          Choose whether this link sells, rents, or does both. Set the prices and public meetup details, then share the waybill so the other side commits before you leave home.
         </p>
       </div>
 
@@ -207,7 +225,11 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                     Handoff link ready
                   </h2>
                   <p className="text-sm text-[#181818]">
-                    Send this link to your buyer. You will see “Funds secured, not captured” once they lock {createdItem.priceRusd} {assetLabel}.
+                    {createdMode === 'RENT'
+                      ? `Send this link to your renter. They authorise units and each unit pays ${createdItem.rentPriceRusd ?? createdItem.priceRusd} ${assetLabel} straight to you.`
+                      : createdMode === 'SALE'
+                        ? `Send this link to your buyer. You will see "Funds secured, not captured" once they lock ${createdItem.priceRusd} ${assetLabel}.`
+                        : `One link, two flows: buyers can lock ${createdItem.priceRusd} ${assetLabel} in escrow, and renters can meter it at ${createdItem.rentPriceRusd ?? createdItem.priceRusd} ${assetLabel} per unit.`}
                   </p>
                 </div>
               </div>
@@ -218,7 +240,12 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                     {createdItem.title}
                   </div>
                   <div className="font-mono text-xs text-[#525252] tabular-nums">
-                    {createdItem.priceRusd} {assetLabel} · {createdItem.meetupPlace}
+                    {createdMode === 'RENT'
+                      ? `${createdItem.rentPriceRusd ?? createdItem.priceRusd} ${assetLabel} /unit`
+                      : createdMode === 'BOTH'
+                        ? `${createdItem.priceRusd} ${assetLabel} sale · ${createdItem.rentPriceRusd ?? createdItem.priceRusd} ${assetLabel}/unit`
+                        : `${createdItem.priceRusd} ${assetLabel}`}{' '}
+                    · {createdItem.meetupPlace}
                   </div>
                 </div>
 
@@ -279,6 +306,42 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
               </div>
 
               <div className="space-y-2">
+                <span className="block text-sm font-bold text-[#181818]">What is this link for?</span>
+                <div
+                  role="radiogroup"
+                  aria-label="Listing mode"
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+                >
+                  {MODE_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={mode === option.value}
+                      onClick={() => setMode(option.value)}
+                      className={`min-h-[44px] rounded-[12px] border px-3 py-2 text-left transition-colors ${
+                        mode === option.value
+                          ? 'border-[#181818] bg-[#181818] text-white'
+                          : 'border-[#CCCCCC] bg-white text-[#181818] hover:bg-[#F5F5F5]'
+                      }`}
+                    >
+                      <span className="block font-condensed text-xs font-extrabold uppercase tracking-wider">
+                        {option.label}
+                      </span>
+                      <span
+                        className={`block text-[11px] ${
+                          mode === option.value ? 'text-[#DDDDDD]' : 'text-[#525252]'
+                        }`}
+                      >
+                        {option.hint}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {sells && (
+              <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="sell-price"
@@ -329,23 +392,85 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                   <div className="flex items-center justify-between text-[#525252]">
                     <span>Buyer locks</span>
                     <span className="font-mono tabular-nums text-[#181818]">
-                      {breakdown.valid ? `${breakdown.amountFormatted} ${assetLabel}` : '—'}
+                      {breakdown.valid ? `${breakdown.amountFormatted} ${assetLabel}` : 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[#525252]">
                     <span>{feeBps / 100}% seller fee (only on release)</span>
                     <span className="font-mono tabular-nums">
-                      {breakdown.valid ? `-${breakdown.feeFormatted} ${assetLabel}` : '—'}
+                      {breakdown.valid ? `-${breakdown.feeFormatted} ${assetLabel}` : 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}
                     </span>
                   </div>
                   <div className="ledger-rule pt-1.5 flex items-center justify-between font-bold text-[#181818]">
                     <span>You receive on release</span>
                     <span className="font-mono tabular-nums text-[#0B6E3D]">
-                      {breakdown.valid ? `${breakdown.netFormatted} ${assetLabel}` : '—'}
+                      {breakdown.valid ? `${breakdown.netFormatted} ${assetLabel}` : 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}
                     </span>
                   </div>
                 </div>
               </div>
+              )}
+
+              {rents && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="sell-rent-price"
+                    className="block text-sm font-bold text-[#181818]"
+                  >
+                    Rental price per unit ({assetLabel})
+                  </label>
+                  <div className="flex items-center gap-1">
+                    {RENT_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setRentPriceRusd(preset)}
+                        className={`px-2.5 py-1 rounded-[8px] text-xs font-mono font-semibold transition-colors ${
+                          rentPriceRusd === preset
+                            ? 'bg-[#181818] text-white'
+                            : 'bg-[#EFEFEF] text-[#383838] hover:bg-[#E2E2E2]'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <input
+                    id="sell-rent-price"
+                    type="text"
+                    inputMode="decimal"
+                    value={rentPriceRusd}
+                    onChange={(e) => setRentPriceRusd(e.target.value)}
+                    placeholder="0.50"
+                    aria-invalid={Boolean(submittedAttempt && validation.errors.rentPriceRusd)}
+                    className="w-full min-h-[44px] rounded-[12px] border border-[#CCCCCC] bg-white pl-3.5 pr-20 py-2.5 font-mono text-sm text-[#181818] placeholder:text-[#737373] tabular-nums focus:border-[#1842B6] focus-visible:outline-2 focus-visible:outline-[#1842B6]"
+                  />
+                  <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-[#525252]">
+                    per unit
+                  </span>
+                </div>
+                {submittedAttempt && validation.errors.rentPriceRusd && (
+                  <p className="text-xs font-semibold text-[#B91C1C]" role="alert">
+                    {validation.errors.rentPriceRusd}
+                  </p>
+                )}
+
+                <div className="rounded-[14px] bg-[#F5F5F5] px-4 py-3 text-xs leading-relaxed text-[#525252]">
+                  Each metered unit pays{' '}
+                  <strong className="text-[#181818]">
+                    {rentBreakdown.valid
+                      ? `${rentBreakdown.amountFormatted} ${assetLabel}`
+                      : '\u2014'}
+                  </strong>{' '}
+                  straight to you, with no platform fee. A renter authorises the number of units
+                  and the meter stops at that cap.
+                </div>
+              </div>
+              )}
 
               <div className="space-y-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -479,7 +604,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                       photos.length < MIN_PHOTOS ? 'text-[#B91C1C]' : 'text-[#525252]'
                     }`}
                   >
-                    {photos.length}/{MAX_PHOTOS} · min {MIN_PHOTOS}
+                    {photos.length}/{MAX_PHOTOS} Ãƒâ€šÃ‚Â· min {MIN_PHOTOS}
                   </span>
                 </div>
 
@@ -516,7 +641,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                       {photos.length > 0 ? 'Add more photos' : 'Choose photos'}
                     </button>
                     <span className="text-xs text-[#525252]">
-                      At least {MIN_PHOTOS} photos · JPEG, PNG or WebP · up to 5 MB each
+                      At least {MIN_PHOTOS} photos Ãƒâ€šÃ‚Â· JPEG, PNG or WebP Ãƒâ€šÃ‚Â· up to 5 MB each
                     </span>
                   </div>
 
@@ -560,7 +685,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                 disabled={submitting}
                 className="min-h-[48px] w-full inline-flex items-center justify-center gap-2 rounded-[14px] bg-[#B23C00] px-5 py-3 font-condensed text-base font-extrabold uppercase tracking-wider text-white sticker-cutout-sm hover:bg-[#9A3300] active:scale-[0.98] transition-all focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#181818] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <span>{submitting ? 'Creating handoff…' : 'Create handoff link'}</span>
+                <span>{submitting ? 'Creating handoffÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦' : 'Create handoff link'}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </form>
@@ -605,7 +730,7 @@ export function SellerDeskPage({ onNavigate }: SellerDeskPageProps) {
                 </div>
               </div>
               <div className="waybill-perforation px-5 py-3.5 bg-[#F4F4F4] rounded-b-[20px] flex items-center justify-between text-xs text-[#525252]">
-                <span>Buyer locks first · Inspects at meetup</span>
+                <span>Buyer locks first Ãƒâ€šÃ‚Â· Inspects at meetup</span>
                 <span className="font-mono font-bold text-[#0B6E3D] tabular-nums">
                   {breakdown.valid ? `Net ${breakdown.netFormatted} ${assetLabel}` : `${feeBps / 100}% seller fee`}
                 </span>

@@ -41,7 +41,8 @@ async function main(): Promise<void> {
     const releaseHandoff = await createHandoff({
       title: "E2E release",
       description: "Release path",
-      price: "5",
+      mode: "SALE",
+      salePrice: "5",
       meetupStart: start,
       meetupEnd: end,
       location: "E2E Cafe",
@@ -61,7 +62,8 @@ async function main(): Promise<void> {
     const cancelHandoff = await createHandoff({
       title: "E2E cancel",
       description: "Cancel path",
-      price: "3",
+      mode: "SALE",
+      salePrice: "3",
       meetupStart: start,
       meetupEnd: end,
       location: "E2E Cafe",
@@ -77,7 +79,8 @@ async function main(): Promise<void> {
     const expireHandoff = await createHandoff({
       title: "E2E expire",
       description: "Expire path",
-      price: "2",
+      mode: "SALE",
+      salePrice: "2",
       meetupStart: start,
       meetupEnd: end,
       location: "E2E Cafe",
