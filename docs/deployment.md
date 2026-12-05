@@ -12,7 +12,11 @@ The repository is a docs repo with the app in `handoff/`, so the Vercel import n
 1. **Add New Project** → import `useriousstuffs/handoff`.
 2. Set **Root Directory** to `handoff`. Framework preset stays **Next.js**; build and install
    commands stay default.
-3. Add the environment variables below (Project → Settings → Environment Variables), then Deploy.
+3. Deploy. No environment variables are required.
+
+On Vercel the defaults already are: `FIBER_RPC_URL=demo`, `PAYER_RPC_URL=demo`, `DEMO_MODE=true`,
+`DEMO_PAYER=true`, `DEMO_ASSET=CKB`, `DATA_DIR=/tmp/handoff`, `DEMO_AUTOSEED=true`. Add any of
+them explicitly only to override:
 
 ```dotenv
 FIBER_RPC_URL=demo          # in-process rail, no node and no network
@@ -23,10 +27,9 @@ DEMO_ASSET=CKB
 NEXT_PUBLIC_APP_URL=https://<project>.vercel.app
 ```
 
-`DATA_DIR` defaults to `/tmp/handoff` when `VERCEL` is set, because the project directory is
-read-only there. `DEMO_AUTOSEED` defaults to `true` on Vercel: the first request on an empty store
-creates the four showcase listings using photos that ship in `public/`, so the catalogue is never
-blank.
+`DATA_DIR` defaults to `/tmp/handoff` because the project directory is read-only there, and
+`DEMO_AUTOSEED` seeds the four showcase listings on the first request, using photos that ship in
+`public/`, so the catalogue is never blank.
 
 What works on that deployment: the catalogue, listing pages, seller desk (including photo upload),
 escrow lock → pay → release, cancel, meter start/ticks/stop, the proof drawer and the state matrix.

@@ -617,7 +617,11 @@ There is no public deployment of this project yet. Two shapes are supported.
 ### Vercel — hosted demo (no node required)
 
 The app lives in `handoff/`, so set **Root Directory = `handoff`** when importing the repository;
-Vercel detects Next.js. Add these environment variables and deploy:
+Vercel detects Next.js. No environment variables are required: on Vercel the rail defaults to
+`demo`, `DATA_DIR` to `/tmp/handoff`, and the four showcase listings seed themselves on an empty
+store with photos that ship in `public/`.
+
+Override only if you want something different:
 
 ```dotenv
 FIBER_RPC_URL=demo
@@ -629,9 +633,7 @@ NEXT_PUBLIC_APP_URL=https://<project>.vercel.app
 ```
 
 `demo` runs the rail in process (`lib/fiber/demo-rail.ts`) — the same logic the HTTP simulator in
-`scripts/mock-fiber.ts` wraps — so the hosted demo needs no Fiber node and no network. `DATA_DIR`
-defaults to `/tmp/handoff` on Vercel and the four showcase listings seed themselves on an empty
-store, using photos that ship in `public/`.
+`scripts/mock-fiber.ts` wraps — so the hosted demo needs no Fiber node and no network.
 
 Caveats, stated plainly: `/tmp` is ephemeral (orders, edits and uploads reset on a cold start), and
 because the rail is per instance, a payment should be completed in the same session that created

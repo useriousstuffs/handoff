@@ -9,11 +9,18 @@ const scriptSchema = z.object({
   args: z.string().regex(/^0x[0-9a-fA-F]*$/, "args must be 0x-prefixed hex"),
 });
 
+const onVercel = Boolean(process.env.VERCEL);
+
 const envSchema = z.object({
   // "demo" runs the in-process rail (lib/fiber/demo-rail.ts); anything else must be a URL.
-  FIBER_RPC_URL: z.union([z.literal("demo"), z.string().url()]).default("http://127.0.0.1:8227"),
+  // A serverless host has no local node, so `demo` is the default there.
+  FIBER_RPC_URL: z
+    .union([z.literal("demo"), z.string().url()])
+    .default(onVercel ? "demo" : "http://127.0.0.1:8227"),
   FIBER_RPC_TOKEN: z.string().min(1).optional(),
-  PAYER_RPC_URL: z.union([z.literal("demo"), z.string().url()]).default("http://127.0.0.1:8237"),
+  PAYER_RPC_URL: z
+    .union([z.literal("demo"), z.string().url()])
+    .default(onVercel ? "demo" : "http://127.0.0.1:8237"),
   PAYER_RPC_TOKEN: z.string().min(1).optional(),
   DEMO_MODE: z.enum(["true", "false"]).default("true"),
   DEMO_PAYER: z.enum(["true", "false"]).default("true"),
@@ -27,7 +34,7 @@ const envSchema = z.object({
   DATA_DIR: z
     .string()
     .min(1)
-    .default(process.env.VERCEL ? "/tmp/handoff" : "./data"),
+    .default(onVercel ? "/tmp/handoff" : "./data"),
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
 });
 
