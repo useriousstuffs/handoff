@@ -1,11 +1,12 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { createHandoff } from "../lib/domain/handoffs";
+import { MAX_UPLOAD_BYTES, saveUpload } from "../lib/domain/uploads";
 import { getEnv } from "../lib/env";
 
 process.env.DATA_DIR ??= "./data";
 process.env.DEMO_MODE ??= "true";
-process.env.DEMO_ASSET ??= "RUSD";
+process.env.DEMO_ASSET ??= "CKB";
 process.env.RUSD_TYPE_SCRIPT ??= JSON.stringify({
   code_hash: `0x${"0".repeat(64)}`,
   hash_type: "type",
@@ -61,6 +62,26 @@ const items = [
   },
 ];
 
+// Showcase photos: two per listing so the seeded data satisfies the same
+// "2-6 uploaded photos" rule the API enforces for new listings.
+const STUDIO_DIR = path.resolve(process.cwd(), "public/src/assets/images");
+const PHOTO_SETS: Array<[string, string]> = [
+  ["hardware_wallet_studio_1796314011478.jpg", "titanium_smartphone_studio_1796314012084.jpg"],
+  ["gpu_founders_studio_1796314011144.jpg", "hardware_wallet_studio_1796314011478.jpg"],
+  ["rangefinder_camera_studio_1796314011823.jpg", "titanium_smartphone_studio_1796314012084.jpg"],
+  ["titanium_smartphone_studio_1796314012084.jpg", "hardware_wallet_studio_1796314011478.jpg"],
+];
+
+async function uploadPair(names: [string, string]): Promise<string[]> {
+  const urls: string[] = [];
+  for (const name of names) {
+    const bytes = await fs.readFile(path.join(STUDIO_DIR, name));
+    if (bytes.length > MAX_UPLOAD_BYTES) continue;
+    urls.push(await saveUpload(new File([bytes], name, { type: "image/jpeg" })));
+  }
+  return urls;
+}
+
 async function main(): Promise<void> {
   const env = getEnv();
   const dbPath = path.resolve(process.cwd(), env.dataDir, "db.json");
@@ -68,9 +89,11 @@ async function main(): Promise<void> {
 
   process.stdout.write(`seeding ${items.length} listings for ${env.demoAsset}\n`);
 
-  for (const item of items) {
+  for (const [index, item] of items.entries()) {
+    const images = await uploadPair(PHOTO_SETS[index] ?? PHOTO_SETS[0]!);
     const handoff = await createHandoff({
       ...item,
+      ...(images.length > 0 ? { images } : {}),
       sellerName: "Demo seller",
     });
     process.stdout.write(`seeded ${handoff.id} — ${handoff.title} (${handoff.price} ${env.demoAsset})\n`);
