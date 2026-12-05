@@ -10,6 +10,7 @@ import type {
   NewInvoiceParams,
   NodeInfo,
   OpenChannelParams,
+  ParseInvoiceResult,
   PaymentResult,
   SendPaymentParams,
 } from "./types";
@@ -48,6 +49,26 @@ const paymentResultSchema = z
     last_updated_at: z.string().optional(),
     failed_error: z.string().nullable().optional(),
     fee: z.string().optional(),
+  })
+  .passthrough();
+
+const parsedInvoiceSchema = z
+  .object({
+    currency: z.enum(["Fibb", "Fibt", "Fibd"]),
+    amount: z.string().nullable().optional(),
+    data: z
+      .object({
+        payment_hash: z.string().optional(),
+        attrs: z.array(z.record(z.string(), z.unknown())).optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
+const parseInvoiceResultSchema = z
+  .object({
+    invoice: parsedInvoiceSchema,
   })
   .passthrough();
 
@@ -208,6 +229,14 @@ export class FiberRpcClient {
       await this.call("cancel_invoice", [{ payment_hash: paymentHash }]),
       getInvoiceResultSchema,
       "cancel_invoice",
+    );
+  }
+
+  async parseInvoice(invoice: string): Promise<ParseInvoiceResult> {
+    return this.parse<ParseInvoiceResult>(
+      await this.call("parse_invoice", [{ invoice }]),
+      parseInvoiceResultSchema,
+      "parse_invoice",
     );
   }
 

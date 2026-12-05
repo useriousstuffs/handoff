@@ -50,6 +50,11 @@ export interface EscrowOrder {
   heldAt: string | null;
   settledAt: string | null;
   cancelledAt: string | null;
+  /** Seller's payout invoice and the payment that paid it (set by the API). */
+  payoutInvoice?: string;
+  payoutPaymentHash?: string;
+  /** Last server-side error for this order, e.g. a payout that could not be sent. */
+  lastError?: string;
   isSyncing?: boolean;
   errorScenario?: ErrorScenario;
 }
@@ -66,6 +71,7 @@ export interface HandoffItem {
   sellerAlias: string;
   imageUrl?: string;
   images?: string[];
+  payoutInvoice?: string;
   createdAt: string;
   order: EscrowOrder | null;
 }

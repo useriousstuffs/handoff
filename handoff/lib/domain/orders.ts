@@ -1,15 +1,19 @@
 import {
   createOrderRecord,
+  getActiveOrderForHandoff,
   getHandoff,
+  getHandoffView,
   getOrder,
   listEventsForOrder,
   saveOrder,
   setHandoffStatus,
+  setPayoutInvoice as setPayoutInvoiceRecord,
 } from "@/lib/db/repo";
 import type { Event, Order } from "@/lib/db/types";
 import { getEnv } from "@/lib/env";
 import {
   formatUnits,
+  fromHexQuantity,
   parseUnits,
   randomPreimage,
   sha256Hex,
@@ -24,6 +28,7 @@ import {
 import type {
   CkbScript,
   NewInvoiceParams,
+  ParsedInvoice,
   PaymentStatus,
   SendPaymentParams,
 } from "@/lib/fiber/types";
@@ -123,6 +128,9 @@ export async function createOrder(handoffId: string, buyerLabel: string): Promis
     invoiceAddress: invoice.invoice_address,
     paymentHash,
     preimage,
+    // Carry the seller's payout destination from the listing onto the order, so a
+    // payout set before the buyer locked still pays out at release.
+    ...(handoff.payoutInvoice ? { payoutInvoice: handoff.payoutInvoice } : {}),
     createdAt: new Date().toISOString(),
     expiresAt: isoAfterSeconds(PAYMENT_WINDOW_SECONDS),
   };
@@ -258,21 +266,150 @@ function buildPaymentParams(invoice: string, order: Order): SendPaymentParams {
   return params;
 }
 
+/**
+ * Payout invoices are validated before they are stored and again before release pays
+ * them, so a seller cannot receive more than the net amount and the escrow node cannot
+ * be pointed at an invoice in the wrong asset.
+ *
+ * A parsed `CkbInvoice` exposes `currency`, an optional `amount`, and `data.attrs`
+ * (fiber-json-types/src/invoice.rs). A UDT invoice shows up as a `udt_script`
+ * attribute; there is no typed `udt_type_script` field to compare against.
+ */
+function hasUdtAttribute(invoice: ParsedInvoice): boolean {
+  return (invoice.data?.attrs ?? []).some(
+    (attr) => attr !== null && typeof attr === "object" && "udt_script" in attr,
+  );
+}
+
+async function assertPayoutInvoice(invoice: string, expectedNet: bigint): Promise<void> {
+  const asset = getAssetConfig();
+  const money = (value: bigint) => `${formatUnits(value, asset.decimals, asset.decimals)} ${asset.symbol}`;
+
+  let parsed: ParsedInvoice;
+  try {
+    parsed = (await getEscrowClient().parseInvoice(invoice)).invoice;
+  } catch (error) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `The Fiber node could not parse that invoice: ${error instanceof Error ? error.message : String(error)}`,
+      400,
+    );
+  }
+
+  const currency = await getInvoiceCurrency();
+  if (parsed.currency !== currency) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `Payout invoice must be a ${currency} invoice; it is ${parsed.currency}.`,
+      400,
+    );
+  }
+
+  const carriesUdt = hasUdtAttribute(parsed);
+  if (asset.udtTypeScript ? !carriesUdt : carriesUdt) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      asset.udtTypeScript
+        ? `Payout invoice must carry the ${asset.symbol} type script.`
+        : "Payout invoice must be a CKB invoice, not a UDT one.",
+      400,
+    );
+  }
+
+  if (!parsed.amount) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `Payout invoice must specify the amount: ${money(expectedNet)}.`,
+      400,
+    );
+  }
+
+  const amount = fromHexQuantity(parsed.amount);
+  if (amount !== expectedNet) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `Payout invoice must be exactly ${money(expectedNet)} (the amount minus the seller fee); it says ${money(amount)}.`,
+      400,
+    );
+  }
+}
+
+/** The seller's share of an order or a listing price. */
+function netFor(amount: string, fee: string): bigint {
+  return parseUnits(amount) - parseUnits(fee);
+}
+
+export async function setPayoutInvoice(
+  handoffId: string,
+  payoutInvoice: string,
+): Promise<NonNullable<Awaited<ReturnType<typeof getHandoffView>>>> {
+  const handoff = await getHandoff(handoffId);
+  if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+  if (handoff.status === "CANCELLED") {
+    throw new AppError("CONFLICT", "This handoff is cancelled", 409);
+  }
+  assertAssetMatchesConfig(handoff.asset, getAssetConfig().symbol);
+
+  const active = await getActiveOrderForHandoff(handoffId);
+  const expectedNet = active
+    ? netFor(active.amount, active.fee)
+    : parseUnits(handoff.price) - sellerFee(parseUnits(handoff.price), getEnv().feeBps);
+
+  await assertPayoutInvoice(payoutInvoice, expectedNet);
+  await setPayoutInvoiceRecord(handoffId, payoutInvoice);
+
+  const view = await getHandoffView(handoffId);
+  if (!view) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+  return view;
+}
+
 async function paySeller(order: Order): Promise<Order> {
-  // No API sets `payoutInvoice` yet; seller payouts are roadmap, not shipped.
+  // No payout invoice means the seller keeps the balance in the node; that is a valid
+  // state, not an error, and the receipt says so.
   if (!order.payoutInvoice) return order;
 
+  // Re-validate before moving money: the invoice amount is what Fiber will pay.
   try {
-    const payment = await getEscrowClient().sendPayment(
-      buildPaymentParams(order.payoutInvoice, order),
-    );
-    return await saveOrder(
-      { ...order, payoutPaymentHash: payment.payment_hash },
+    await assertPayoutInvoice(order.payoutInvoice, netFor(order.amount, order.fee));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    logger.warn("order.payout_rejected", { orderId: order.id, message });
+    return saveOrder(
+      { ...order, lastError: `Payout not sent: ${message}` },
       {
         handoffId: order.handoffId,
         orderId: order.id,
-        type: "order.payout_sent",
-        message: "Seller payout sent",
+        type: "order.payout_failed",
+        message: message,
+      },
+    );
+  }
+
+  try {
+    let payment = await getEscrowClient().sendPayment(
+      buildPaymentParams(order.payoutInvoice, order),
+    );
+    // Settlement is asynchronous; poll briefly so the receipt records the real status
+    // instead of a stale Inflight.
+    for (let attempt = 0; attempt < 10 && payment.status === "Inflight"; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      payment = await getEscrowClient().getPayment(payment.payment_hash);
+    }
+
+    const failed = payment.status === "Failed";
+    return await saveOrder(
+      {
+        ...order,
+        payoutPaymentHash: payment.payment_hash,
+        ...(failed
+          ? { lastError: payment.failed_error ?? "Payout failed after release" }
+          : {}),
+      },
+      {
+        handoffId: order.handoffId,
+        orderId: order.id,
+        type: failed ? "order.payout_failed" : "order.payout_sent",
+        message: failed ? "Seller payout failed" : `Seller payout: ${payment.status}`,
       },
     );
   } catch (error) {

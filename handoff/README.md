@@ -64,6 +64,10 @@ Routes:
   invoice-free `send_payment` (`keysend: true`) of the listing price to the merchant
   node. One meter may run per listing, and a meter idle for 30 minutes is closed so a
   crashed client cannot block the listing.
+- **Seller payout** is `POST /api/handoffs/:id/payout`. The seller pastes a Fiber invoice
+  for the exact net amount; the server parses it with `parse_invoice`, checks currency,
+  CKB-vs-UDT and the amount, stores it on the listing, and release pays it from the escrow
+  node after settling the buyer's hold.
 - The `/matrix` page’s state overrides and error-scenario controls remain local-only
   design tools; they do not mutate Fiber.
 - The imported components, CSS, copy, layout, and state presentations are unchanged.

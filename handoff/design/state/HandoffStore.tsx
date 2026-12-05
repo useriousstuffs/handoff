@@ -14,6 +14,7 @@ import {
   createOrderApi,
   errorScenarioFor,
   loadHandoffsApi,
+  setPayoutInvoiceApi,
   payOrderApi,
   releaseOrderApi,
   syncOrderApi,
@@ -55,6 +56,8 @@ interface HandoffContextValue {
   cancelAndRefund: (handoffId: string) => Promise<void>;
   createNewHold: (handoffId: string) => Promise<void>;
   refreshStatus: (handoffId: string) => Promise<void>;
+  /** Save the seller's payout invoice; rejects with the server's validation message. */
+  setPayoutInvoice: (handoffId: string, payoutInvoice: string) => Promise<void>;
   setScenario: (handoffId: string, scenario: ErrorScenario) => void;
   applyMatrixState: (
     handoffId: string,
@@ -213,6 +216,16 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
       // Keep the local snapshot if the API/mock node is unavailable.
     }
   }, []);
+
+  const setPayoutInvoice = useCallback(
+    async (handoffId: string, payoutInvoice: string) => {
+      // The server validates currency, asset and the exact net amount; a rejection
+      // propagates with its message so the seller sees why.
+      await setPayoutInvoiceApi(handoffId, payoutInvoice);
+      await loadHandoffs();
+    },
+    [loadHandoffs]
+  );
 
   useEffect(() => {
     void loadHandoffs();
@@ -480,6 +493,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         cancelAndRefund,
         createNewHold,
         refreshStatus,
+        setPayoutInvoice,
         setScenario,
         applyMatrixState,
         resetDemoData,

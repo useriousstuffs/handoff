@@ -8,6 +8,7 @@ import {
 import { useHandoffStore } from '../state/HandoffStore';
 import { EscrowReceiptCard } from '../components/EscrowReceiptCard';
 import { MeterPanel } from '../components/MeterPanel';
+import { PayoutPanel } from '../components/PayoutPanel';
 import { ProofDrawer } from '../components/ProofDrawer';
 import { EmptyReceiptIllustration } from '../components/SealMark';
 
@@ -114,12 +115,24 @@ export function BuyerHandoffPage({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-20">
+        <div className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-20 space-y-6">
           <EscrowReceiptCard
             handoff={handoff}
             viewRole={viewRole}
             onChangeRole={setViewRole}
           />
+
+          {/* Sits next to the receipt so the seller sees where the money goes. */}
+          {viewRole === 'seller' && (
+            <PayoutPanel
+              handoffId={handoff.id}
+              {...(handoff.payoutInvoice ? { payoutInvoice: handoff.payoutInvoice } : {})}
+              {...(handoff.order?.payoutPaymentHash
+                ? { payoutPaymentHash: handoff.order.payoutPaymentHash }
+                : {})}
+              {...(handoff.order?.lastError ? { lastError: handoff.order.lastError } : {})}
+            />
+          )}
         </div>
 
         <div className="order-2 lg:order-1 lg:col-span-7 space-y-6">

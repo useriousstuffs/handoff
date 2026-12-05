@@ -92,6 +92,7 @@ When something is unknown:
 - [x] **Meter mode** — invoice-free `keysend` ticks, server-side cap, one running meter per listing, idle meters abandoned after 30 min: real testnet `METER=PASS`, `evidence/2026-12-05-meter-mode.md`
 - [x] **HTTP API reference** — all 17 route handlers documented from source: `api.md`
 - [x] **Review fixes** — concurrent ticks can no longer double-pay, transient errors no longer kill a meter, a 25% spend guard protects the payer node, reload re-attaches to a running meter, and the E2E can no longer pass with zero payments: `evidence/2026-12-05-review-fixes.md`
+- [x] **Seller payout** — seller invoice validated with `parse_invoice` (currency, asset, exact net), stored on the listing, paid at release; wrong amounts rejected before any money moves: real testnet `PAYOUT=PASS`, `evidence/2026-12-05-seller-payout.md`
 - [x] Documentation and demo walkthrough written (`09-DEMO-WALKTHROUGH.md`, refreshed screenshots)
 - [ ] Demo walkthrough **recorded**
 

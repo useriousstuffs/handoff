@@ -61,6 +61,10 @@ export const startSessionSchema = z.object({
   maxUnits: z.number().int().min(1).max(240),
 });
 
+export const setPayoutInvoiceSchema = z.object({
+  payoutInvoice: z.string().trim().min(20).max(2000),
+});
+
 export async function parseJsonBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
   const text = await request.text();
   let json: unknown;

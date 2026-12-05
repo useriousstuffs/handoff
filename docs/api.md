@@ -77,8 +77,29 @@ The listing's `asset` is **not** client-supplied: `createHandoff` stamps
 | GET | `/api/orders/:id` | — | `{ order: PublicOrder, events: Event[] }` |
 | POST | `/api/orders/:id/pay` | — | `PublicOrder` (payer node sends the payment) |
 | POST | `/api/orders/:id/sync` | — | `PublicOrder` (re-reads invoice + payment) |
-| POST | `/api/orders/:id/release` | — | `PublicOrder` (settles with the stored preimage) |
+| POST | `/api/orders/:id/release` | — | `PublicOrder` (settles with the stored preimage, then pays the seller invoice if one is set) |
 | POST | `/api/orders/:id/cancel` | — | `PublicOrder` (cancels the held payment) |
+
+### Seller payout
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/api/handoffs/:id/payout` | `{ payoutInvoice: string }` | `{ handoff, order }` with the payout invoice stored |
+
+The seller supplies a Fiber invoice created by **their own node** for the net amount
+(`price − sellerFee`). The server calls `parse_invoice` on the escrow node and rejects the
+request (`400 VALIDATION_ERROR`) unless:
+
+- `currency` matches the deployment (`Fibt` on testnet);
+- the asset matches: a CKB deployment rejects a UDT invoice and vice versa (the parsed
+  `CkbInvoice` exposes UDT as a `udt_script` attribute, not a typed field);
+- the invoice states an amount and it equals the net **exactly**.
+
+`paySeller` re-runs the same checks before moving money, so a fee change between saving and
+release cannot mispay. At release the escrow node settles the buyer's hold and then
+`send_payment`s the payout invoice; the resulting hash is stored as `payoutPaymentHash` and
+polled briefly so the receipt records `Success` rather than a stale `Inflight`. Without a
+payout invoice the balance simply stays in the merchant node, and the receipt says so.
 
 `PublicOrder` is the stored order **minus `preimage`** (`lib/domain/order-view.ts`). The
 preimage is the release secret and never leaves the server; `release` reads it from the
@@ -184,5 +205,6 @@ traversal is rejected.
 | `npm run e2e:real` | real FNN testnet settle through the HTTP API |
 | `npm run e2e:real:cancel` | real FNN testnet refund through the HTTP API |
 | `npm run e2e:meter` | real FNN testnet meter: start, duplicate-start 409, 3 keysend ticks, stop |
+| `npm run e2e:payout` | real FNN testnet payout: wrong amount rejected, correct invoice saved, release pays it, fee conservation asserted |
 | `npm run smoke:photos` | upload + listing photo rules |
 | `npm run smoke:rusd` | RUSD preflight; exits clearly while the Stable++ faucet is broken |

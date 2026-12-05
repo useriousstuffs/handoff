@@ -128,6 +128,29 @@ export async function setHandoffStatus(
   });
 }
 
+/** Store the seller's payout invoice on the listing (and its active order, if any). */
+export async function setPayoutInvoice(handoffId: string, payoutInvoice: string): Promise<Handoff> {
+  return getStore().mutate((db) => {
+    const handoff = db.handoffs.find((candidate) => candidate.id === handoffId);
+    if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
+    handoff.payoutInvoice = payoutInvoice;
+
+    const active = db.orders.find(
+      (candidate) =>
+        candidate.handoffId === handoffId &&
+        (candidate.status === "AWAITING_PAYMENT" || candidate.status === "HELD"),
+    );
+    if (active) active.payoutInvoice = payoutInvoice;
+
+    pushEvent(db, {
+      handoffId,
+      type: "handoff.payout_set",
+      message: "Seller payout invoice saved",
+    });
+    return handoff;
+  });
+}
+
 export async function createOrderRecord(order: Order): Promise<Order> {
   return getStore().mutate((db) => {
     const handoff = db.handoffs.find((candidate) => candidate.id === order.handoffId);

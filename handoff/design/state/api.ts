@@ -21,6 +21,7 @@ type ApiHandoff = {
   price: string;
   asset: "CKB" | "RUSD";
   images?: string[];
+  payoutInvoice?: string;
   meetupStart: string;
   meetupEnd: string;
   location: string;
@@ -45,6 +46,8 @@ type ApiOrder = {
   releasedAt?: string;
   cancelledAt?: string;
   expiresAt: string;
+  payoutInvoice?: string;
+  payoutPaymentHash?: string;
   lastError?: string;
 };
 
@@ -126,6 +129,9 @@ function mapOrder(order: ApiOrder | null): EscrowOrder | null {
     heldAt: order.heldAt ?? null,
     settledAt: order.releasedAt ?? null,
     cancelledAt: order.cancelledAt ?? null,
+    ...(order.payoutInvoice ? { payoutInvoice: order.payoutInvoice } : {}),
+    ...(order.payoutPaymentHash ? { payoutPaymentHash: order.payoutPaymentHash } : {}),
+    ...(order.lastError ? { lastError: order.lastError } : {}),
     errorScenario,
   };
 }
@@ -148,6 +154,7 @@ function mapHandoff(handoff: ApiHandoff, order: ApiOrder | null): HandoffItem {
     status: handoff.status,
     sellerAlias: meta?.sellerAlias ?? `0x${handoff.sellerId.slice(-4)}`,
     ...(images.length > 0 ? { imageUrl: images[0], images } : {}),
+    ...(handoff.payoutInvoice ? { payoutInvoice: handoff.payoutInvoice } : {}),
     createdAt: handoff.createdAt,
     order: mapOrder(order),
   };
@@ -169,6 +176,13 @@ export async function loadHandoffsApi(): Promise<HandoffItem[]> {
   );
 }
 
+export async function setPayoutInvoiceApi(handoffId: string, payoutInvoice: string): Promise<void> {
+  await api(`/api/handoffs/${encodeURIComponent(handoffId)}/payout`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ payoutInvoice }),
+  });
+}
 export async function uploadListingPhotos(files: File[]): Promise<string[]> {
   if (files.length === 0) return [];
   const form = new FormData();

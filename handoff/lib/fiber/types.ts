@@ -105,6 +105,22 @@ export type ConnectPeerParams = {
   addr_type?: "tcp" | "ws" | "wss";
 };
 
+export type InvoiceAttribute = Record<string, unknown>;
+
+/** The subset of a parsed invoice this app validates (fiber-json-types/src/invoice.rs). */
+export type ParsedInvoice = {
+  currency: Currency;
+  amount?: Hex | null;
+  data?: {
+    payment_hash?: string;
+    attrs?: InvoiceAttribute[];
+  };
+};
+
+export type ParseInvoiceResult = {
+  invoice: ParsedInvoice;
+};
+
 export type OpenChannelParams = {
   pubkey: string;
   funding_amount: Hex;

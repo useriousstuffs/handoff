@@ -19,7 +19,8 @@
     "check": "npm run typecheck && npm run lint && npm test",
     "e2e:real:cancel": "node scripts/real-app-cancel.mjs",
     "smoke:photos": "node scripts/photos-smoke.mjs",
-    "e2e:meter": "node scripts/session-e2e.mjs"
+    "e2e:meter": "node scripts/session-e2e.mjs",
+    "e2e:payout": "node scripts/real-payout-e2e.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.546.0",

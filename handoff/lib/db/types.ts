@@ -26,6 +26,8 @@ export type Handoff = {
   asset: AssetSymbol;
   /** Uploaded listing photos, served from /api/uploads/<name>. */
   images?: string[];
+  /** Seller's Fiber invoice that release pays out to, set via POST /api/handoffs/:id/payout. */
+  payoutInvoice?: string;
   meetupStart: string;
   meetupEnd: string;
   location: string;

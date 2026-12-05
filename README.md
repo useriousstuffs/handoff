@@ -35,6 +35,7 @@ built — is in [Project description](#project-description). This is the fast st
 | Release settles the hold in the channel (`Paid` / `Success`) | Implemented |
 | Cancel refunds the buyer (`Cancelled` / `Failed`) | Implemented |
 | **Meter mode** — pay per unit with invoice-free `keysend` ticks, capped, one meter per listing | Implemented — real testnet |
+| **Seller payout** — seller invoice validated for the exact net, paid at release | Implemented — real testnet |
 | Listing photos (2–6 uploads, byte-sniffed, traversal-safe) | Implemented |
 | Order state machine, listing UI, proof drawer, state matrix | Implemented |
 | Responsive layout and accessibility | Verified (8 widths, contrast, focus, targets) |
@@ -152,7 +153,7 @@ The rental mode extends the same audience to people who own gear but will not se
 | One running meter per listing; idle meters closed after 30 minutes | Working |
 | Asset guard: a listing priced in another asset is refused before an invoice exists | Working |
 | Proof drawer: invoice, payment hash, statuses, channel effect | Working |
-| Seller payout to an external address | **Not built** (`payoutInvoice` is modelled, no API sets it) |
+| Seller payout to an external address | Working on real testnet: the seller saves a Fiber invoice, the server validates it for the exact net amount, and release pays it after settling the hold |
 | Browser wallet / non-custodial payer | **Not built**; the payer is a platform-hosted testnet node |
 | Public relay routing | **Not built**; payments need both nodes reachable |
 | Hosted deployment | **None**; run it locally |
@@ -189,7 +190,7 @@ the caveat that today's payer is operated by the platform.
 | **Meter mode** | On a listing, choose units and press **Start meter** | Repeated **keysend** payments (invoice-free) of `price` per unit from the buyer's node to the merchant's node, capped at the authorised units; **Stop meter** ends it | Implemented — proven on real testnet (`METER=PASS`) |
 | Public relay routing | — | Multi-hop payments through public relays | Not implemented — needs a publicly reachable node |
 | Browser wallet | — | JoyID/CCC connection instead of the demo payer | Not implemented |
-| Seller payout | — | `payoutInvoice` is modelled but no API sets it | Not implemented |
+| Seller payout | Seller pastes a Fiber invoice for the exact net amount (seller copy of the handoff page) | `POST /api/handoffs/:id/payout` parses it with `parse_invoice`, checks currency, CKB-vs-UDT and the exact net, stores it on the listing; release settles the hold and pays that invoice from the escrow node | Implemented |
 | Notifications | — | Email or Telegram updates | Not implemented |
 
 ---
@@ -205,6 +206,7 @@ so these are the only published views.
 | Seller desk | [seller-desk-desktop](docs/screenshots/seller-desk-desktop.png) | [seller-desk-mobile](docs/screenshots/seller-desk-mobile.png) |
 | Checkout | [funds-secured-desktop](docs/screenshots/funds-secured-desktop.png) | [checkout-mobile](docs/screenshots/checkout-mobile.png) |
 | Funds secured | — | [funds-secured-mobile](docs/screenshots/funds-secured-mobile.png) |
+| Seller payout (seller copy) | [payout-panel](docs/screenshots/payout-panel.png) | — |
 | Meter running | [meter-running](docs/screenshots/meter-running.png) | — |
 | Meter stopped | [meter-stopped](docs/screenshots/meter-stopped.png) | — |
 | Released | — | [released-mobile](docs/screenshots/released-mobile.png) |
@@ -568,6 +570,7 @@ Network, contracts, addresses and wallet requirements are documented in detail i
 | Photo upload smoke | `npm run smoke:photos` | Uploads two images, serves one, blocks traversal, rejects a one-photo listing, then creates a two-photo listing |
 | RUSD smoke | `npm run smoke:rusd` | Preflights the payer's RUSD balance and exits clearly while the faucet is broken |
 | Meter mode | `npm run e2e:meter` | Starts a session on a live listing, asserts a duplicate start returns 409, drips three keysend ticks, stops it, and checks the peer's balance moved by exactly the amount paid (needs the app in real mode + both FNN nodes) |
+| Seller payout | `npm run e2e:payout` | Rejects a wrong-amount payout invoice, saves the correct one, locks + releases, then asserts the payout payment is `Success` and that the escrow node kept exactly the seller fee while the seller wallet lost exactly that fee |
 
 UI verification was run with a Playwright harness kept outside the repository because it embeds
 machine-specific paths. Results from the last run:
@@ -627,7 +630,9 @@ None of the following is implemented:
 3. Replace the demo payer with a browser wallet. This is an infrastructure phase, not a UI toggle: it
    needs a browser Fiber node, a `/wss/` peer, funded channel liquidity and an announced merchant node.
    See [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md) §6 (W0-W3).
-4. Wire seller payouts through `payoutInvoice`, which is modelled but unused.
+4. Move the seller payout to a separate wallet per seller (today the escrow node pays the
+   seller's invoice from its own balance, which is correct but couples payout liquidity to one
+   node).
 5. Multi-asset settlement: let a buyer pay with the asset they hold. This is swap infrastructure, not
    a currency dropdown. Fiber performs a swap only when a channel path has sufficient liquidity
    (docs: "multi-asset payments and swaps … when a channel path with sufficient liquidity exists"),
