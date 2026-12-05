@@ -82,4 +82,6 @@ npm run build      succeeds
 npm run e2e:meter  METER=PASS (real testnet, stricter assertions)
 ```
 
-Screenshots: `meter-reload.png`, `meter-stopped-ui.png` in the UX evidence directory.
+Screenshots: [`meter-reload.png`](../screenshots/meter-reload.png) (panel re-attached after a
+reload), [`meter-stopped-ui.png`](../screenshots/meter-stopped-ui.png) (Stop → Start another
+meter).
