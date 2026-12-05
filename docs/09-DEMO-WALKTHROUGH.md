@@ -13,14 +13,20 @@ testnet flow, not the mock.
 | 1:05–1:35 | Buyer opens the link and taps Lock | "The buyer locks funds in a Fiber hold invoice. On testnet the asset is CKB because the Stable++ RUSD faucet is being fixed. The seller sees funds secured, not captured." | Invoice `Received`, payment `Inflight` |
 | 1:35–2:05 | Meetup, inspection, buyer taps Release | "They meet. The buyer inspects. One tap releases." | `settle_invoice`; invoice `Paid`; payment `Success`; balances move |
 | 2:05–2:35 | Second trade: item not as described, then Cancel | "Not as described? One tap returns the funds." | `cancel_invoice`; invoice `Cancelled` |
-| 2:35–3:00 | Evidence and roadmap | "One percent, seconds, crypto-native. Starting with one community." | Numbers, roadmap, contact |
+| 2:35–2:55 | Same listing, **Start meter** → 2/4 units → **Stop meter** | "Renting instead of buying? The meter pays per unit with invoice-free Fiber payments. Nothing is locked up front, so the seller can't overcharge and the buyer never prepays." | `send_payment` with `keysend: true`; `unitsUsed`, `spent`, `METER STOPPED` |
+| 2:55–3:00 | Evidence and roadmap | "One percent, seconds, crypto-native. Starting with one community." | Numbers, roadmap, contact |
 
 Rules: 1080p, clean audio, captions, no secrets, no personal data. Record in a fresh browser
 profile and keep a backup take.
 
-Asset disclosure, stated once: the product prices in RUSD; the testnet rail is CKB (`Fibt`) because
-the Stable++ RUSD faucet is broken (ADR-015). The UI ticker still reads RUSD, so the recording must
-not claim the receipt was settled in RUSD.
+Asset disclosure, stated once: the listing, the receipt and the ticker all read **CKB**,
+because that is the rail this deployment settles and `DEMO_ASSET=CKB`. RUSD is implemented in
+code but deferred while the Stable++ faucet is broken (ADR-015). Do not claim anything was
+settled in RUSD.
+
+Meter disclosure, stated once: each tick is a **real, irreversible** Fiber payment; the meter
+is capped at the units the buyer authorises and stops itself at the cap. It is not a
+subscription and there is no invoice to cancel.
 
 ---
 

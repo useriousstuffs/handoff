@@ -45,7 +45,10 @@ curl.exe -s -X POST http://127.0.0.1:8227 -H "Content-Type: application/json" -d
 ```
 
 6. Open a **500 CKB** channel, then send ~50 CKB to `bottle` (keysend) to create inbound liquidity.
-7. For RUSD: open a **20 RUSD** channel with `funding_udt_type_script`, then send 2–5 RUSD to `bottle` to create inbound RUSD liquidity.
+7. For RUSD: open a **20 RUSD** channel with `funding_udt_type_script`, then send 2–5 RUSD
+   to `bottle` to create inbound RUSD liquidity. **Currently blocked:** the Stable++ faucet
+   cannot send RUSD (contract error 26), so no RUSD channel can be funded —
+   `evidence/2026-12-04-rusd-blocked.md`.
 8. Verify `list_channels` shows `ChannelReady` and the expected local/remote balances.
 9. Set `.env.local` URLs/tokens; `DEMO_MODE=false` (or keep a demo payer node).
 10. Run the verification checklist in `04-FIBER.md` §9. Save evidence in `docs/evidence/`.
@@ -63,20 +66,37 @@ curl.exe -s -X POST http://127.0.0.1:8227 -H "Content-Type: application/json" \
 curl.exe -s -X POST http://127.0.0.1:8227 -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":2,"method":"list_channels","params":[{}]}'
 
-# create hold invoice (amount 5 RUSD = 0x1dcd6500; replace hash + UDT script)
+# create a CKB hold invoice (0.5 CKB = 0x2FAF080; payment_hash is 32 random bytes)
+# Drop udt_type_script for CKB; add it only for an RUSD deployment.
 curl.exe -s -X POST http://127.0.0.1:8227 -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":3,"method":"new_invoice","params":[{"amount":"0x1dcd6500","currency":"Fibt","description":"Handoff demo","payment_hash":"0x…","hash_algorithm":"sha256","expiry":"0x384","final_expiry_delta":"0x5265C00","udt_type_script":{"code_hash":"0x…","hash_type":"type","args":"0x…"},"allow_trampoline_routing":true}]}'
+  -d '{"jsonrpc":"2.0","id":3,"method":"new_invoice","params":[{"amount":"0x2FAF080","currency":"Fibt","description":"Handoff demo","payment_hash":"0x<32-byte-hash>","hash_algorithm":"sha256","expiry":"0x384","final_expiry_delta":"0x5265C00","allow_trampoline_routing":true}]}'
 
 # get invoice
 curl.exe -s -X POST http://127.0.0.1:8227 -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":4,"method":"get_invoice","params":[{"payment_hash":"0x…"}]}'
+  -d '{"jsonrpc":"2.0","id":4,"method":"get_invoice","params":[{"payment_hash":"0x<32-byte-hash>"}]}'
 
 # settle
 curl.exe -s -X POST http://127.0.0.1:8227 -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":5,"method":"settle_invoice","params":[{"payment_hash":"0x…","payment_preimage":"0x…"}]}'
+  -d '{"jsonrpc":"2.0","id":5,"method":"settle_invoice","params":[{"payment_hash":"0x<32-byte-hash>","payment_preimage":"0x<32-byte-preimage>"}]}'
+
+# meter tick: invoice-free keysend from the payer node to the merchant node
+# (target_pubkey comes from node_info on 8227; 0.5 CKB = 0x2FAF080)
+curl.exe -s -X POST http://127.0.0.1:8237 -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":6,"method":"send_payment","params":[{"target_pubkey":"0x<merchant-pubkey>","amount":"0x2FAF080","keysend":true,"max_fee_amount":"0x989680","timeout":"0x5A"}]}'
+
+# app-side meter (needs the Next.js app running)
+curl.exe -s -X POST http://127.0.0.1:3000/api/sessions -H "Content-Type: application/json" \
+  -d '{"handoffId":"ho_...","maxUnits":4}'
+curl.exe -s -X POST http://127.0.0.1:3000/api/sessions/ses_.../tick
+curl.exe -s -X POST http://127.0.0.1:3000/api/sessions/ses_.../stop
+curl.exe -s "http://127.0.0.1:3000/api/sessions?handoffId=ho_..."
 ```
 
-Notes: `expiry` is **seconds** in hex (`0x384` = 900s). `final_expiry_delta` is **milliseconds** in hex (`0x5265C00` = 86,400,000 ms = 24h; minimum 16h = `0x36EE800`). Amounts are base units in hex.
+Notes: `expiry` is **seconds** in hex (`0x384` = 900s). `final_expiry_delta` is
+**milliseconds** in hex (`0x5265C00` = 86,400,000 ms = 24h). The RPC validates it against
+`MIN_TLC_EXPIRY_DELTA` = 9,600,000 ms and a 14-day maximum (`rpc/invoice.rs:242-252`); the
+struct doc comment's "16 hours" is not what the check uses. Amounts are base units in hex.
+A keysend tick is irreversible: there is no invoice to cancel.
 
 ---
 

@@ -45,7 +45,7 @@ Useful checks:
 ```bash
 curl -s http://localhost:3000/api/health        # rail + asset + channel summary
 curl -s http://localhost:3000/api/fiber/status  # FNN version, channels, demoPayer
-npm run check                                   # typecheck + lint + 35 tests
+npm run check                                   # typecheck + lint + 64 tests
 npm run verify                                  # mock end-to-end (release/cancel/expiry)
 npm run smoke:photos                            # upload + serve + min-2 photo rule
 npm run build && npm run start                  # production build on :3000
@@ -81,6 +81,7 @@ npm run seed            # writes listings priced in CKB
 npm run serve:real      # app on :3000 against the real nodes
 npm run e2e:real        # create → pay → HELD → release   (0.5 CKB)
 npm run e2e:real:cancel # create → pay → HELD → refund    (0.5 CKB, returned)
+npm run e2e:meter       # meter: start → duplicate-start 409 → 3 keysend ticks → stop (0.5 CKB/unit)
 ```
 
 `serve:real` sets `DEMO_MODE=false`, `DEMO_PAYER=true`, `DEMO_ASSET=CKB`.

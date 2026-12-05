@@ -34,6 +34,8 @@ see "funds secured, not captured" before leaving home.
 | Buyer payment locks funds (`Received` / `Inflight`) | Implemented |
 | Release settles the hold in the channel (`Paid` / `Success`) | Implemented |
 | Cancel refunds the buyer (`Cancelled` / `Failed`) | Implemented |
+| **Meter mode** — pay per unit with invoice-free `keysend` ticks, capped, one meter per listing | Implemented — real testnet |
+| Listing photos (2–6 uploads, byte-sniffed, traversal-safe) | Implemented |
 | Order state machine, listing UI, proof drawer, state matrix | Implemented |
 | Responsive layout and accessibility | Verified (8 widths, contrast, focus, targets) |
 | RUSD stablecoin rail | Implemented in code, deferred — faucet returns contract error 26 |
@@ -63,6 +65,9 @@ Funds secured → Release** (or **Cancel and refund**).
   invoice `Cancelled`, payment `Failed`
 - Channel funding transaction on testnet (committed):
   [`0xa50139df…2926e`](https://pudge.explorer.nervos.org/transaction/0xa50139df68bba78bad29fcc1a4a8e63637cadae913c971278765cdc44612926e)
+- Meter on testnet: 3 keysend ticks × 0.5 CKB over one ready channel —
+  payer −1.5 CKB, merchant +1.5 CKB exactly, `METER=PASS`
+  ([evidence](docs/evidence/2026-12-05-meter-mode.md))
 - Full record: [docs/evidence/2026-12-04-final-e2e.md](docs/evidence/2026-12-04-final-e2e.md)
 
 **Where the code is**
@@ -391,19 +396,28 @@ RPC level; the on-chain logic belongs to the Fiber protocol.
 | RUSD dependency | Stable++'s `stablepp-usdpp-typescript` (`code_hash 0x1142755a…f21a`, `args 0x878fcc6f…439b`); currently blocked by its faucet |
 | Bank/wallet SDK | None; the demo payer is a node-side testnet wallet |
 
-Public testnet artefacts:
+Public testnet artefacts (read from the running nodes, 2026-12-05):
 
 | Item | Value |
 |---|---|
 | Merchant node address | `ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqdlsp4ghcdgdsc4camcqy5cr83dhgehj6gc03ka8` |
-| Payer node address | `ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtn00x47gahkqj053ljxutk6sfceytv3qqeatkj0` |
-| Public channel | `0x847f01ad8e28a4db9fedba8254c739155a6818c05b78d6eeab0be79979d6659f`, 300 CKB, `ChannelReady` |
-| Channel funding transaction | [`0xa50139df…2926e`](https://pudge.explorer.nervos.org/transaction/0xa50139df68bba78bad29fcc1a4a8e63637cadae913c971278765cdc44612926e), committed on testnet |
-| Earlier private channel | `0xa109cae2e53d5afdcf751e173831f94b62ce71d832b5e5bcdda3e3b7c6ade735`, 500 CKB |
+| Merchant node pubkey | `02bb8f260c127f1d58117cfe2fa13de73e8faa4b78d9bd97c0673d9492d5b2c069` |
+| Payer node address | `ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsq0wukwukm8kezrqhtdjr4aru46fvkzz6nquyh2ke` |
+| Payer node pubkey | `0391829f9cb468d9a2c63b7a5cfe0df0e0c0618539c1ca86ae1c71f738c87c7389` |
+| **Active channel** | `0x4f32ebb8c244bba348a2029baccfd1bd70c66a54740a51522133acc88a004d84` — private, 100 CKB, `ChannelReady`; payer 97 / merchant 3 at the time of writing |
+| Channel funding transaction | [`0xa50139df…2926e`](https://pudge.explorer.nervos.org/transaction/0xa50139df68bba78bad29fcc1a4a8e63637cadae913c971278765cdc44612926e), committed on testnet (public channel `0x847f01ad…`) |
+| Legacy channel `0x847f01ad…` | public, 200 CKB, `ChannelReady` — counterparty is the **retired** payer key (password lost on 2026-12-05), so it can no longer carry payments |
+| Legacy channel `0xa109cae2…` | private, 400 CKB, same retired counterparty |
 
-RPC methods used by the app: `node_info`, `new_invoice`, `get_invoice`, `send_payment`,
-`get_payment`, `settle_invoice`, `cancel_invoice`, `list_channels`. Channel opening
-(`connect_peer`, `open_channel`) is only used by the runbook scripts.
+The payer node was re-provisioned on 2026-12-05 after its key password was lost; the two legacy
+channels above are still `ChannelReady` but unusable. The active rail is the 100 CKB channel
+`0x4f32ebb8…`. See [`docs/08-RUNBOOK.md`](docs/08-RUNBOOK.md) §G for the key-provisioning rule.
+
+RPC methods used by the app: `node_info`, `new_invoice`, `get_invoice`, `settle_invoice`,
+`cancel_invoice`, `list_channels`, `get_payment`, and `send_payment` in two modes — with an
+`invoice` (escrow) and with `keysend: true` + `target_pubkey` (meter ticks). Channel opening
+(`connect_peer`, `open_channel`, `accept_channel`, `abandon_channel`) is only used by scripts and
+manual runs.
 
 Verified flows:
 
@@ -411,6 +425,8 @@ Verified flows:
 |---|---|---|
 | Settle | `0x7e37f674174731b0f68cfb8bee8d799d6dadcfde460eb039cacf67f52f4e3fbb` | invoice `Paid`, payment `Success`, order `RELEASED` |
 | Refund | `0x38c90b846233af0c608d7fd5476a01b7ef17c4e15e2de2f58ebdf2fefca5b391` | invoice `Cancelled`, payment `Failed`, order `CANCELLED`, listing re-opened |
+| Meter tick 1 | `0x4ac3e47dbd…` (session `ses_832f7a32…`) | keysend `Success`, 0.5 CKB moved |
+| Meter tick 3 | `0xb86f6d818a…` (same session) | keysend `Success`; session stopped at 3 units, 1.5 CKB total |
 | Settle (earlier) | `0x810d363bb4eb41c9dcbddd8f8a20d58014b259c7baae37b15796e67e240fa7d4` | `Paid` / `Success` |
 | Settle (earlier) | `0xfaabc55f2eda0304bcb3dcda541b8fdee0c285bd63a6b1e0ac96b614e07cc212` | `Paid` / `Success` |
 
@@ -426,15 +442,15 @@ Network, contracts, addresses and wallet requirements are documented in detail i
 
 | Suite | Command | Scope |
 |---|---|---|
-| Typecheck, lint, unit tests | `npm run check` | TypeScript, ESLint, 55 Vitest tests |
-| Unit tests only | `npm test` | Amount parsing and formatting, order state machine, chain-to-currency mapping, Fiber error mapping, preimage redaction |
+| Typecheck, lint, unit tests | `npm run check` | TypeScript, ESLint, 64 Vitest tests |
+| Unit tests only | `npm test` | Amount parsing/formatting, order state machine, chain-to-currency mapping, Fiber error mapping, channel-state flags, asset guard, DB store corruption, preimage redaction, stale-meter arithmetic |
 | Coverage | `npm run test:coverage` | Vitest coverage report |
 | Mock end-to-end | `npm run verify` | create, pay, HELD, release; cancel; expiry, against the mock node |
 | Real end-to-end (settle) | `npm run e2e:real` | Through the product API on CKB testnet; asserts `Paid`/`Success` |
 | Real end-to-end (refund) | `npm run e2e:real:cancel` | Asserts `Cancelled`/`Failed` and that the listing re-opens |
 | Photo upload smoke | `npm run smoke:photos` | Uploads two images, serves one, blocks traversal, rejects a one-photo listing, then creates a two-photo listing |
-| RUSD smoke | `npm run smoke:rusd` | Preflights the payer's RUSD balance and exits clearly while the faucet is broken | — |
-| Meter mode | `npm run e2e:meter` | Starts a session on a live listing, drips three keysend ticks, stops it, and asserts the peer's balance moved by exactly the amount paid | Requires app in real mode + both FNN nodes |
+| RUSD smoke | `npm run smoke:rusd` | Preflights the payer's RUSD balance and exits clearly while the faucet is broken |
+| Meter mode | `npm run e2e:meter` | Starts a session on a live listing, asserts a duplicate start returns 409, drips three keysend ticks, stops it, and checks the peer's balance moved by exactly the amount paid (needs the app in real mode + both FNN nodes) |
 
 UI verification was run with a Playwright harness kept outside the repository because it embeds
 machine-specific paths. Results from the last run:
@@ -529,6 +545,7 @@ repository/
 ├── README.md                  project overview (this file)
 ├── docs/
 │   ├── README.md              documentation index
+│   ├── api.md                   HTTP API reference (routes, schemas, errors)
 │   ├── architecture.md        components, data flow, Fiber interaction
 │   ├── getting-started.md     setup and troubleshooting
 │   ├── smart-contracts.md     network, contracts, addresses, wallets
@@ -555,6 +572,7 @@ repository/
 |---|---|
 | [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md) | Authoritative plan: cited protocol facts, phases, gates, validation matrix |
 | [docs/README.md](docs/README.md) | Index of all documentation |
+| [docs/api.md](docs/api.md) | HTTP API reference: every route, schema, error code, session rules |
 | [docs/architecture.md](docs/architecture.md) | Components, data flow, Fiber interaction, constraints |
 | [docs/getting-started.md](docs/getting-started.md) | Local setup, environment, mock and real mode, troubleshooting |
 | [docs/smart-contracts.md](docs/smart-contracts.md) | Network, contracts, addresses, wallet requirements |

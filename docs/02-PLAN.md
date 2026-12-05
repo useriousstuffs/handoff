@@ -98,16 +98,27 @@ Terminal: `RELEASED`, `CANCELLED`, `EXPIRED`.
 
 ## API surface
 
-- `POST /api/handoffs`
-- `GET /api/handoffs`
-- `GET /api/handoffs/:id`
-- `POST /api/handoffs/:id/orders`
-- `GET /api/orders/:id`
-- `POST /api/orders/:id/pay` (demo payer; disabled in real mode)
-- `POST /api/orders/:id/release`
-- `POST /api/orders/:id/cancel`
-- `GET /api/fiber/status`
-- `GET /api/health`
+Seventeen route handlers under `handoff/app/api`. The full request/response contract lives
+in [`api.md`](api.md); this is the index.
+
+| Method | Path |
+|---|---|
+| GET | `/api/health` |
+| GET | `/api/fiber/status` |
+| GET, POST | `/api/handoffs` |
+| GET | `/api/handoffs/:id` |
+| POST | `/api/handoffs/:id/orders` |
+| GET | `/api/orders/:id` |
+| POST | `/api/orders/:id/pay` (platform payer; needs `DEMO_PAYER=true`) |
+| POST | `/api/orders/:id/sync` |
+| POST | `/api/orders/:id/release` |
+| POST | `/api/orders/:id/cancel` |
+| GET, POST | `/api/sessions` (`GET` needs `?handoffId=`) |
+| GET | `/api/sessions/:id` |
+| POST | `/api/sessions/:id/tick` |
+| POST | `/api/sessions/:id/stop` |
+| POST | `/api/uploads` |
+| GET | `/api/uploads/:name` |
 
 ---
 

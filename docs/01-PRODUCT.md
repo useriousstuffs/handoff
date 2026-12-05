@@ -38,7 +38,8 @@ A **hold invoice** is a programmable conditional payment. It gives the buyer "in
 
 ## The solution (one loop)
 
-1. Seller creates a link: item, price in RUSD, meetup window, public location.
+1. Seller creates a link: item, price, meetup window, public location. (The product thesis
+   prices in RUSD; the shipped demo prices and settles in CKB — see ADR-015.)
 2. Buyer opens the link, taps **Lock funds** → a hold invoice is created.
 3. Funds are locked; the seller sees **"secured, not captured."**
 4. They meet; the buyer inspects.

@@ -103,12 +103,33 @@ Field-level notes (from `fiber-json-types`):
 
 - `NewInvoiceParams.amount`: `u128` hex, required.
 - `NewInvoiceParams.expiry`: `u64` hex **seconds** (time allowed to pay).
-- `NewInvoiceParams.final_expiry_delta`: `u64` hex **milliseconds**; **min 16 hours, max 14 days** (doc comment). This is the HTLC hold window.
+- `NewInvoiceParams.final_expiry_delta`: `u64` hex **milliseconds**. The RPC validates it
+  against `MIN_TLC_EXPIRY_DELTA` (= 1 commitment epoch × 4h × 2/3 = **9,600,000 ms**) and
+  `MAX_PAYMENT_TLC_EXPIRY_LIMIT` (14 days) — see `fiber-lib/src/rpc/invoice.rs:242-252`.
+  The struct doc comment says "minimal value is 16 hours"; the code that rejects the
+  request uses 9,600,000 ms. This app sends 24h, which satisfies both readings.
 - `NewInvoiceParams.hash_algorithm`: `"ckb_hash"` (default) or `"sha256"` (serde snake_case).
-- `NewInvoiceParams.payment_hash` and `payment_preimage` are mutually exclusive. For a hold invoice, set `payment_hash` only.
+- `NewInvoiceParams.payment_hash` and `payment_preimage` are mutually exclusive. For a hold
+  invoice, set `payment_hash` only.
+- `send_payment` with `keysend: true` needs `target_pubkey` + `amount` and generates a
+  random hash; this is what meter mode uses (`payment.rs:178,225`).
 - `CkbInvoiceStatus`: `Open`, `Cancelled`, `Expired`, `Received`, `Paid`.
 - `PaymentStatus`: `Created`, `Inflight`, `Success`, `Failed`.
-- `GetPaymentCommandResult.failed_error` is the machine-readable failure reason; surface a mapped message.
+- `ChannelState` is `#[serde(tag = "state_name", content = "state_flags")]`, so
+  `state_flags` is a pipe-joined **string** when present and absent for
+  `ChannelReady`/`Stale` (`channel.rs:382`).
+- `GetPaymentCommandResult.failed_error` is the machine-readable failure reason; surface a
+  mapped message.
+
+### Channel ops (scripts and manual runs, not app routes)
+
+| Method | Notes |
+|---|---|
+| `connect_peer` | `{ address, pubkey, save }` before opening a channel |
+| `open_channel` | `{ pubkey, funding_amount, public, one_way?, funding_udt_type_script? }`. Funding floor is 10,000,000,000 shannons (100 CKB). |
+| `accept_channel` | `{ temporary_channel_id, funding_amount }` when the peer does not auto-accept; also ≥100 CKB |
+| `shutdown_channel` | `{ channel_id, force? }` cooperative close |
+| `abandon_channel` | `{ channel_id }` drop a channel that never funded |
 
 ---
 
@@ -164,7 +185,8 @@ open_channel  { pubkey: "02b6d4e3…", funding_amount: "0x…", public: true }
 - A peer connection does **not** prove channel-version compatibility. Verify 0.10.x V2 support.
 
 Testnet relays: `bottle` and `bracer`, TCP 8119 / WSS 443, minimum 500 CKB or 20 RUSD.
-**Demo size:** use **5 RUSD** for the item. Testnet faucet/liquidity is limited; the flow is the same at any size.
+**Demo size:** use **0.5 CKB** for the item (the CKB rail is what ships; see ADR-015).
+Testnet faucet/liquidity is limited; the flow is the same at any size.
 
 ---
 

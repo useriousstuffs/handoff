@@ -160,7 +160,8 @@
 - Error states handled.
 - Tests added/updated.
 - `npm run check` green.
-- Docs updated if behavior/API changes.
+- Docs updated if behavior/API changes: `docs/api.md` for any route change,
+  `docs/REFERENCE.md` §5 status, and the relevant evidence file under `docs/evidence/`.
 - Demo path verified manually.
 
 ---

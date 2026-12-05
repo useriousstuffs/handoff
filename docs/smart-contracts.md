@@ -50,14 +50,22 @@ Both use 8 decimals. Evidence for RUSD decimals: the faucet cell holds
 
 ## Public testnet artefacts
 
+Read from the running nodes on 2026-12-05.
+
 | Item | Value |
 |---|---|
 | Escrow node address | `ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqdlsp4ghcdgdsc4camcqy5cr83dhgehj6gc03ka8` |
-| Payer node address | `ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtn00x47gahkqj053ljxutk6sfceytv3qqeatkj0` |
-| Public channel id | `0x847f01ad8e28a4db9fedba8254c739155a6818c05b78d6eeab0be79979d6659f` |
-| Public channel funding | 300 CKB, payer-funded, `is_public: true` |
-| Funding tx | [`0xa50139df…2926e`](https://pudge.explorer.nervos.org/transaction/0xa50139df68bba78bad29fcc1a4a8e63637cadae913c971278765cdc44612926e) — committed |
-| Private channel (earlier) | `0xa109cae2e53d5afdcf751e173831f94b62ce71d832b5e5bcdda3e3b7c6ade735`, 500 CKB |
+| Escrow node pubkey | `02bb8f260c127f1d58117cfe2fa13de73e8faa4b78d9bd97c0673d9492d5b2c069` |
+| Payer node address | `ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsq0wukwukm8kezrqhtdjr4aru46fvkzz6nquyh2ke` |
+| Payer node pubkey | `0391829f9cb468d9a2c63b7a5cfe0df0e0c0618539c1ca86ae1c71f738c87c7389` |
+| Active channel | `0x4f32ebb8c244bba348a2029baccfd1bd70c66a54740a51522133acc88a004d84` — private, 100 CKB, `ChannelReady` |
+| Funding tx | [`0xa50139df…2926e`](https://pudge.explorer.nervos.org/transaction/0xa50139df68bba78bad29fcc1a4a8e63637cadae913c971278765cdc44612926e) — committed (public channel `0x847f01ad…`) |
+| Legacy public channel | `0x847f01ad8e28a4db9fedba8254c739155a6818c05b78d6eeab0be79979d6659f`, 200 CKB — counterparty is the retired payer key |
+| Legacy private channel | `0xa109cae2e53d5afdcf751e173831f94b62ce71d832b5e5bcdda3e3b7c6ade735`, 400 CKB — same retired counterparty |
+
+The payer was re-provisioned on 2026-12-05 after its key password was lost, so only the 100 CKB
+channel is usable for payments. The two legacy channels stay `ChannelReady` but their counterparty
+cannot sign. See `08-RUNBOOK.md` §G for the provisioning rule.
 
 These are public testnet identifiers. The corresponding private keys live only in the local
 `data/ckb/key` files and are gitignored.

@@ -87,8 +87,12 @@ When something is unknown:
 - [ ] Real RUSD channel/payment on testnet — **deferred (CKB rail in use)**; faucet blocked by error 26, see `evidence/2026-12-04-rusd-blocked.md`; `scripts/rusd-smoke.mjs` ready
 - [ ] Public relay routing (bottle/bracer Init did not complete locally; VPS/public address next)
 - [x] **Final E2E** — real settle + real refund through the product, mock loop, 35 tests, 45 UI steps, 40 layout checks: `evidence/2026-12-04-final-e2e.md`
-- [ ] Documentation and demo walkthrough
-- [ ] Demo walkthrough recorded
+- [x] **Fiber API audit** — every value and claim checked against FNN v0.10.1; chain→currency, expiry units, hold semantics, status enums, channel states, keysend fields: `evidence/2026-12-05-fiber-api-audit.md`
+- [x] **One asset per deployment** — labels hydrate from `DEMO_ASSET`; `createOrder` rejects a mismatched listing before minting an invoice (ADR-016)
+- [x] **Meter mode** — invoice-free `keysend` ticks, server-side cap, one running meter per listing, idle meters abandoned after 30 min: real testnet `METER=PASS`, `evidence/2026-12-05-meter-mode.md`
+- [x] **HTTP API reference** — all 17 route handlers documented from source: `api.md`
+- [x] Documentation and demo walkthrough written (`09-DEMO-WALKTHROUGH.md`, refreshed screenshots)
+- [ ] Demo walkthrough **recorded**
 
 ---
 

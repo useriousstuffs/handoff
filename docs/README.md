@@ -14,6 +14,7 @@ The documentation is split into two layers:
 |---|---|
 | Understand the plan that the code follows | [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) |
 | Understand the project quickly | [../README.md](../README.md) |
+| Call the HTTP API or check a route contract | [api.md](api.md) |
 | See the system design and data flow | [architecture.md](architecture.md) |
 | Run it locally, mock or testnet | [getting-started.md](getting-started.md) |
 | Know what is, and is not, on-chain | [smart-contracts.md](smart-contracts.md) |
@@ -23,6 +24,24 @@ The documentation is split into two layers:
 | Understand a design decision | [06-DECISIONS.md](06-DECISIONS.md) |
 | Reproduce the testnet nodes | [08-RUNBOOK.md](08-RUNBOOK.md) |
 | Record or run the demo | [09-DEMO-WALKTHROUGH.md](09-DEMO-WALKTHROUGH.md) |
+
+## Keeping this documentation true
+
+Source code is the single source of truth. When you change anything, update docs in the same
+change, in this order:
+
+1. **Route or schema changed?** Update [`api.md`](api.md) and, if a screen changed, the
+   screenshots in [`screenshots/`](screenshots).
+2. **Protocol behaviour or a Fiber fact changed?** Update [`04-FIBER.md`](04-FIBER.md) and add an
+   evidence file under [`evidence/`](evidence) with the command output you actually saw.
+3. **A decision changed?** Append an ADR to [`06-DECISIONS.md`](06-DECISIONS.md); mark the old one
+   superseded instead of deleting it.
+4. **Status changed?** Update §5 of [`REFERENCE.md`](REFERENCE.md) — it is the one place that is
+   meant to be edited for progress.
+5. Run `npm run check`, `npm run build`, and `node tools/check-links.mjs` before committing.
+
+Evidence files are dated and are not rewritten: if a later change invalidates something in one,
+add a "Superseded <date>" note that links to the newer evidence rather than editing history.
 
 ## Project log
 
