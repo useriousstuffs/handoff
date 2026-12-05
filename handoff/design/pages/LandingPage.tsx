@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Lock, ShieldCheck, Timer } from 'lucide-react';
 import { calculateFeeBreakdown } from '../domain/escrow';
 import { useHandoffStore } from '../state/HandoffStore';
 import { HandoffCard } from '../components/HandoffCard';
@@ -12,7 +12,7 @@ interface LandingPageProps {
 }
 
 type FilterTab = 'ALL' | 'OPEN' | 'RESERVED' | 'SOLD';
-type HeroStage = 'LOCK' | 'INSPECT' | 'RELEASE' | 'CANCEL';
+type HeroStage = 'LOCK' | 'INSPECT' | 'RELEASE' | 'CANCEL' | 'METER';
 
 function buildHeroStages(assetLabel: string, feeBps: number, holdWindowHours: number): Record<
   HeroStage,
@@ -51,6 +51,12 @@ function buildHeroStages(assetLabel: string, feeBps: number, holdWindowHours: nu
     buyerText: 'Deal fell through? Taps Cancel and refund—100% returns without a ticket.',
     sellerText: 'Sees hold closed cleanly; listing re-opens for the next buyer.',
   },
+    METER: {
+      tab: 'Meter',
+      tone: 'blue',
+      buyerText: `Renting instead? Authorises units. Each unit is one small ${assetLabel} payment, and the meter stops at the cap — nothing is prepaid.`,
+      sellerText: 'Sees units land one by one. No deposit and no refund request: paid for what actually ran.',
+    },
   };
 }
 
@@ -133,7 +139,9 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                   Inspect first. Pay safe.
                 </h1>
                 <p className="text-base sm:text-lg leading-relaxed text-[#383838] max-w-[54ch]">
-                  Escrow for in-person resale. Lock {assetLabel} in a Fiber hold invoice before you meet, verify the item in person, then release the funds—or cancel and take the money back.
+                  Escrow for in-person resale — or rent the same item by the unit. Lock {assetLabel} in
+                  a Fiber hold invoice before you meet and release it after inspecting; when you would
+                  rather rent than sell, the meter pays per unit with invoice-free Fiber payments.
                 </p>
               </div>
 
@@ -214,6 +222,91 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
         </div>
       </section>
 
+      {/* Two ways to settle: escrow for a sale, meter for a rental */}
+      <section
+        id="section-two-modes"
+        className="mx-auto max-w-[1360px] px-4 sm:px-8 space-y-6"
+      >
+        <div className="space-y-1 max-w-2xl">
+          <div className="font-condensed text-xs font-extrabold uppercase tracking-wider text-[#9E3300]">
+            Two ways to settle
+          </div>
+          <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#181818]">
+            Buy it outright, or rent it by the unit
+          </h2>
+          <p className="text-sm sm:text-base text-[#454545]">
+            One listing, one Fiber channel. The payment primitive changes: a hold invoice for a
+            sale, invoice-free keysend payments for a rental.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="rounded-[20px] bg-white p-6 sm:p-7 shadow-[0_2px_10px_rgba(0,0,0,0.05)] flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="font-condensed text-xs font-extrabold uppercase tracking-wider text-[#0B6E3D]">
+                    Sell it now
+                  </div>
+                  <h3 className="font-display text-xl font-bold text-[#181818]">
+                    Escrow with a hold invoice
+                  </h3>
+                </div>
+                <Lock className="w-5 h-5 shrink-0 text-[#0B6E3D]" aria-hidden="true" />
+              </div>
+              <ul className="space-y-2 text-sm leading-relaxed text-[#454545]">
+                <li>
+                  The buyer locks the full price before leaving home; the seller sees funds
+                  secured, not captured.
+                </li>
+                <li>Inspect the item in person, then release — settlement is final in seconds.</li>
+                <li>Not as described? Cancel returns 100% of the {assetLabel}.</li>
+              </ul>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <VinylSticker label="Funds secured, not captured" color="mint" rotateClass="-rotate-1" />
+              <VinylSticker label="Instant refund" color="canary" rotateClass="rotate-1" />
+            </div>
+          </div>
+
+          <div className="rounded-[20px] bg-white p-6 sm:p-7 shadow-[0_2px_10px_rgba(0,0,0,0.05)] flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="font-condensed text-xs font-extrabold uppercase tracking-wider text-[#1842B6]">
+                    Rent it by the unit
+                  </div>
+                  <h3 className="font-display text-xl font-bold text-[#181818]">
+                    Meter with invoice-free payments
+                  </h3>
+                </div>
+                <Timer className="w-5 h-5 shrink-0 text-[#1842B6]" aria-hidden="true" />
+              </div>
+              <ul className="space-y-2 text-sm leading-relaxed text-[#454545]">
+                <li>
+                  The renter authorises a number of units; each unit is one small {assetLabel}{' '}
+                  payment straight to the seller.
+                </li>
+                <li>Nothing is locked up front and there is no deposit — stop the meter when done.</li>
+                <li>
+                  The cap is enforced on the server, so the seller cannot overcharge and the renter
+                  cannot overrun.
+                </li>
+              </ul>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <VinylSticker label="No deposit" color="periwinkle" rotateClass="-rotate-1" />
+              <VinylSticker label="Pay only for what ran" color="mint" rotateClass="rotate-1" />
+            </div>
+          </div>
+        </div>
+
+        <p className="text-xs text-[#525252]">
+          Metering is live on every open listing: open one and press <strong>Start meter</strong>.
+          Each unit is a real Fiber payment, not a simulated counter.
+        </p>
+      </section>
+
       {/* Primary Gallery Grid: Live Handoffs (Stickers.Gallery Visual Heart) */}
       <section id="section-live-handoffs" className="mx-auto max-w-[1360px] px-4 sm:px-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -222,7 +315,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               Live handoffs
             </h2>
             <p className="text-sm text-[#454545]">
-              Open any listing to inspect its live escrow waybill, buyer/seller copies, and proof voucher.
+              Open any listing to buy it in escrow, rent it by the unit, and inspect the live
+              proof voucher.
             </p>
           </div>
 
@@ -340,7 +434,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 How Handoff works
               </h2>
               <p className="text-sm sm:text-base text-[#525252]">
-                Three deterministic steps so neither stranger has to trust first.
+                Three deterministic steps so neither stranger has to trust first — or skip the
+                hold and meter the same listing by the unit.
               </p>
             </div>
             <button
@@ -389,6 +484,13 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 Happy with the item? Confirm Release—settlement is final in seconds. Walk away? Cancel returns 100% immediately.
               </p>
             </div>
+          </div>
+
+          <div className="rounded-[14px] bg-[#F4F4F4] px-4 py-3.5 text-sm leading-relaxed text-[#383838]">
+            <strong className="text-[#181818]">Renting instead of buying?</strong> The same listing
+            can be metered: the renter authorises units and each unit is one invoice-free Fiber
+            payment, capped on the server, with no deposit and no refund step. Look for{' '}
+            <strong>Meter mode</strong> on any open listing.
           </div>
         </div>
       </section>
@@ -441,13 +543,15 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
           <div className="lg:col-span-3 rounded-[20px] bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.05)] space-y-2">
             <div className="font-condensed text-xs font-extrabold uppercase tracking-wider text-[#9E3300]">
-              Micro-routing
+              Micro-payments
             </div>
             <h3 className="font-display text-lg font-bold text-[#181818]">
               {feeBps / 100}% works even on $5
             </h3>
             <p className="text-sm leading-relaxed text-[#454545]">
-              Payment channel routing costs fractions of a cent, so a flat {feeBps / 100}% seller fee works equally well on a 5 {assetLabel} trade or a 3,400 {assetLabel} Leica.
+              Channel routing costs fractions of a cent, so the flat {feeBps / 100}% seller fee holds
+              on a 5 {assetLabel} trade — and metering reuses it: one unit, one payment, no invoice
+              per tick.
             </p>
           </div>
         </div>
