@@ -11,7 +11,7 @@ external service, while keeping the real-Fiber path unchanged.
 | `handoff/scripts/mock-fiber.ts` | Now a thin HTTP wrapper over that module, so the script and the serverless path cannot drift. `startMockFiber()` and the CLI entry are unchanged. |
 | `handoff/lib/fiber/rpc.ts` | `FiberRpcClient` takes a role and dispatches to the in-process rail when the URL is exactly `demo`. |
 | `handoff/lib/env.ts` | `FIBER_RPC_URL` / `PAYER_RPC_URL` accept `demo` and default to it when `VERCEL` is set; `DATA_DIR` defaults to `/tmp/handoff` there; new `DEMO_AUTOSEED` (default true on Vercel). |
-| `handoff/lib/domain/demo-listings.ts` | New. Seeds the four showcase listings with meetup windows relative to today and photos that ship in `public/`. Re-seeds when no `OPEN` listing remains, so a shared demo cannot be consumed permanently. |
+| `handoff/lib/domain/demo-listings.ts` | New. Seeds four showcase listings with **stable ids** (`ho_demo_iphone`, …), meetup windows relative to today, and photos that ship in `public/`. Re-seeds when no `OPEN` listing remains, using a `-2`, `-3` suffix per restock so a consumed listing is never recreated under the same id. |
 | `handoff/lib/domain/uploads.ts`, `handoff/lib/http/validation.ts` | Listing photos may be an uploaded file (`/api/uploads/<name>.<ext>`) or a bundled image (`/src/assets/images/<name>.<ext>`); both patterns reject traversal and other extensions. |
 | `handoff/lib/db/store.ts` | `JsonStore` can persist the whole document over a KV/Redis REST API (`KV_REST_API_URL` / `KV_REST_API_TOKEN`, or the Upstash equivalents) instead of `DATA_DIR`; without those variables nothing changes. |
 | `handoff/lib/domain/status.ts` | `/api/fiber/status` reports `demoMode: true` whenever the rail is `demo`, even if `DEMO_MODE=false`; a simulation is never presented as a live node. |
@@ -82,6 +82,21 @@ process B (DATA_DIR=./data/kv-b)   total=4 open=3
 
 Nothing was copied between the two data directories, so B read the state from KV. Without KV the
 same restart returns a fresh catalogue with different ids.
+
+### Stable demo ids (no KV required)
+
+Without a KV store, the catalogue is rebuilt per instance, so ids used to change on every cold
+start and a page could outlive the listing it pointed at. Demo listings now use fixed ids:
+
+```text
+process A (DATA_DIR=./data/gen-a)  ho_demo_iphone, ho_demo_leica, ho_demo_rtx4090, ho_demo_coldcard
+process B (DATA_DIR=./data/gen-b)  same four ids
+GET /api/handoffs/ho_demo_leica    -> 200 on the fresh instance
+consume all four, then list        -> ho_demo_iphone-2, ho_demo_leica-2, ... (restock generation)
+```
+
+An order still lives in the instance that created it, so a cold start between “pay” and “release”
+can drop it; attaching KV removes that too.
 
 The live deployment (`handoff-3.vercel.app`) was checked before and after the Vercel default:
 

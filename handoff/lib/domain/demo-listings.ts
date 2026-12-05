@@ -29,6 +29,8 @@ const RENT_FACTOR = 0.2;
 const rentFor = (sale: string) => (Number(sale.replace(/,/g, "")) * RENT_FACTOR).toFixed(2);
 
 type DemoListing = {
+  /** Stable across instances and restarts, so a shared link keeps working. */
+  id: string;
   title: string;
   description: string;
   location: string;
@@ -42,6 +44,7 @@ type DemoListing = {
 
 const ITEMS: DemoListing[] = [
   {
+    id: "ho_demo_coldcard",
     title: "Coldcard Q Hardware Signer (Sealed)",
     description:
       "Factory-sealed Coldcard Q with tamper-evident bag intact. Bring your phone to verify serial and bag seal at the table before releasing the funds.",
@@ -52,6 +55,7 @@ const ITEMS: DemoListing[] = [
     hour: 17,
   },
   {
+    id: "ho_demo_rtx4090",
     title: "NVIDIA RTX 4090 Founders Edition 24GB",
     description:
       "Original box, 12VHPWR adapter, receipt included. Happy to run a 5-minute FurMark or port check on my compact test bench during the meetup.",
@@ -62,6 +66,7 @@ const ITEMS: DemoListing[] = [
     hour: 20,
   },
   {
+    id: "ho_demo_leica",
     title: "Leica M10-R Digital Rangefinder + 35mm Summicron",
     description:
       "Clean rangefinder patch, zero sensor dust, shutter count under 4,200. Includes two batteries, charger, and leather half-case.",
@@ -72,6 +77,7 @@ const ITEMS: DemoListing[] = [
     hour: 18,
   },
   {
+    id: "ho_demo_iphone",
     title: "iPhone 16 Pro 256GB Natural Titanium (Unlocked)",
     description:
       "Battery health 100%, AppleCare+ eligible, clean IMEI. We can verify carrier unlock and Face ID together before release.",
@@ -91,12 +97,22 @@ function meetupWindow(day: number, hour: number): { start: string; end: string }
   return { start: start.toISOString(), end: end.toISOString() };
 }
 
-async function seed(asset: AssetSymbol): Promise<void> {
+async function seed(
+  asset: AssetSymbol,
+  existingIds: Set<string>,
+  generation: number,
+): Promise<void> {
   const prices = PRICES[asset];
   for (const item of ITEMS) {
+    // The first generation keeps the stable ids. A restock adds a suffix so a
+    // consumed listing cannot be recreated under the same id.
+    const id = generation === 1 ? item.id : `${item.id}-${generation}`;
+    if (existingIds.has(id)) continue;
+
     const salePrice = prices[item.price];
     const { start, end } = meetupWindow(item.day, item.hour);
     await createHandoff({
+      id,
       title: item.title,
       description: item.description,
       mode: "BOTH",
@@ -109,7 +125,7 @@ async function seed(asset: AssetSymbol): Promise<void> {
       sellerName: "Demo seller",
     });
   }
-  logger.info("demo.seeded", { listings: ITEMS.length, asset });
+  logger.info("demo.seeded", { listings: ITEMS.length, asset, generation });
 }
 
 let inFlight: Promise<void> | null = null;
@@ -129,8 +145,12 @@ export async function ensureDemoListings(): Promise<void> {
     // nothing is left to click, not only when the store is completely empty.
     const listings = await listHandoffs();
     if (listings.some((handoff) => handoff.status === "OPEN")) return;
+
+    const existingIds = new Set(listings.map((handoff) => handoff.id));
+    const seeded = listings.filter((handoff) => handoff.id.startsWith("ho_demo_")).length;
+    const generation = Math.floor(seeded / ITEMS.length) + 1;
     try {
-      await seed(env.demoAsset);
+      await seed(env.demoAsset, existingIds, generation);
     } catch (error) {
       logger.error("demo.seed_failed", {
         message: error instanceof Error ? error.message : String(error),

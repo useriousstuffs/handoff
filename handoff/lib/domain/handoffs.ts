@@ -10,6 +10,8 @@ import { parseUnits } from "@/lib/fiber/amounts";
 import { AppError } from "@/lib/http/errors";
 
 export type CreateHandoffInput = {
+  /** Stable id, used by the seeded demo listings. */
+  id?: string;
   title: string;
   description: string;
   mode: ListingMode;
@@ -44,6 +46,7 @@ export async function createHandoff(input: CreateHandoffInput): Promise<Handoff>
   const rentPrice = rentable ? assertPrice("Rental price per unit", input.rentPrice) : undefined;
 
   return createHandoffRecord({
+    ...(input.id ? { id: input.id } : {}),
     ...(input.sellerName ? { sellerName: input.sellerName } : {}),
     title: input.title,
     description: input.description,

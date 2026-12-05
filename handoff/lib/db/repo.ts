@@ -69,6 +69,8 @@ export async function getActiveOrderForHandoff(handoffId: string): Promise<Order
 }
 
 export type CreateHandoffRecord = {
+  /** Stable id for seeded demo listings; generated when omitted. */
+  id?: string;
   sellerName?: string;
   title: string;
   description: string;
@@ -98,7 +100,8 @@ export async function createHandoff(input: CreateHandoffRecord): Promise<Handoff
     }
 
     const handoff: Handoff = {
-      id: newId("ho"),
+      // Demo listings pass a stable id so a link survives an instance reset.
+      id: input.id ?? newId("ho"),
       sellerId: seller.id,
       title: input.title,
       description: input.description,
