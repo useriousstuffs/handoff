@@ -163,8 +163,8 @@ UI must keep labelling it as a platform node.
 | P3 | Real FNN v0.10.1 testnet, CKB rail | Real settle and refund through the API | Done (evidence `2026-12-04-final-e2e.md`) |
 | P4 | Listing photos, 2-6 per listing | Upload/serve/min-2 tested on mock and real | Done (`2026-12-04-listing-photos.md`) |
 | P5 | Accessibility and responsive pass | 8-16 widths, contrast, focus, targets | Done |
-| P6 | Demo data consistency | Seed listings carry two photos like new ones | **Open** |
-| P7 | Hosted deployment + public merchant node | Public URL completes the loop | **Open** — needs a host and a public Fiber node |
+| P6 | Demo data consistency | Seed listings carry two photos like new ones | Done — `scripts/seed.ts` uploads two per listing; `npm run seed` verified |
+| P7 | Hosted deployment + public merchant node | Public URL completes the loop | Partial — app hosted on Vercel (`handoff-3.vercel.app`, demo rail + KV store); a public Fiber node is still open |
 | P8 | Demo walkthrough recording | 3-minute video, real payment on camera | **Open** |
 | P9 | Wallet identity (W0) | Connect + address on order | **Open** |
 | P10 | Browser payments (W1-W3) | Browser-funded channel pays an invoice | **Blocked** on WSS peer + public merchant (§6) |

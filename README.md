@@ -612,7 +612,9 @@ Known limitations:
 
 ## Deployment
 
-There is no public deployment of this project yet. Two shapes are supported.
+A demo deployment runs at **https://handoff-3.vercel.app** on the in-process demo rail (no Fiber
+node attached). There is no public deployment against a real Fiber node yet. Two shapes are
+supported.
 
 ### Vercel — hosted demo (no node required)
 
