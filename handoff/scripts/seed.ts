@@ -3,6 +3,7 @@ import path from "node:path";
 import { createHandoff } from "../lib/domain/handoffs";
 import { MAX_UPLOAD_BYTES, saveUpload } from "../lib/domain/uploads";
 import { getEnv } from "../lib/env";
+import { meetupWindowUtc } from "../lib/utils/time";
 
 process.env.DATA_DIR ??= "./data";
 process.env.DEMO_MODE ??= "true";
@@ -40,8 +41,9 @@ const items = [
       "Factory-sealed Coldcard Q with tamper-evident bag intact. Bring your phone to verify serial and bag seal at the table before releasing the funds.",
     price: p1,
     location: "Blue Bottle Coffee, Mint Plaza SF",
-    meetupStart: "2026-12-04T17:00:00.000Z",
-    meetupEnd: "2026-12-04T19:00:00.000Z",
+    meetupDay: 1,
+    meetupHour: 17,
+    meetupHours: 2,
   },
   {
     title: "NVIDIA RTX 4090 Founders Edition 24GB",
@@ -49,8 +51,9 @@ const items = [
       "Original box, 12VHPWR adapter, receipt included. Happy to run a 5-minute FurMark or port check on my compact test bench during the meetup.",
     price: p2,
     location: "Capital One Cafe, Union Square",
-    meetupStart: "2026-12-03T20:00:00.000Z",
-    meetupEnd: "2026-12-03T22:00:00.000Z",
+    meetupDay: 1,
+    meetupHour: 20,
+    meetupHours: 2,
   },
   {
     title: "Leica M10-R Digital Rangefinder + 35mm Summicron",
@@ -58,8 +61,9 @@ const items = [
       "Clean rangefinder patch, zero sensor dust, shutter count under 4,200. Includes two batteries, charger, and leather half-case.",
     price: p3,
     location: "Sightglass Coffee, SoMa",
-    meetupStart: "2026-12-05T18:00:00.000Z",
-    meetupEnd: "2026-12-05T19:30:00.000Z",
+    meetupDay: 2,
+    meetupHour: 18,
+    meetupHours: 1.5,
   },
   {
     title: "iPhone 16 Pro 256GB Natural Titanium (Unlocked)",
@@ -67,8 +71,9 @@ const items = [
       "Battery health 100%, AppleCare+ eligible, clean IMEI. We can verify carrier unlock and Face ID together before release.",
     price: p4,
     location: "Ferry Building South Arcade",
-    meetupStart: "2026-12-04T21:00:00.000Z",
-    meetupEnd: "2026-12-04T22:30:00.000Z",
+    meetupDay: 2,
+    meetupHour: 21,
+    meetupHours: 1.5,
   },
 ];
 
@@ -101,8 +106,11 @@ async function main(): Promise<void> {
 
   for (const [index, item] of items.entries()) {
     const images = await uploadPair(PHOTO_SETS[index] ?? PHOTO_SETS[0]!);
+    const window = meetupWindowUtc(item.meetupDay, item.meetupHour, item.meetupHours);
     const handoff = await createHandoff({
       ...item,
+      meetupStart: window.start,
+      meetupEnd: window.end,
       mode: "BOTH",
       salePrice: item.price,
       rentPrice: rentFor(item.price),

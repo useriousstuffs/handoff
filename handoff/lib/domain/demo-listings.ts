@@ -2,6 +2,7 @@ import { createHandoff, listHandoffs } from "@/lib/domain/handoffs";
 import type { AssetSymbol } from "@/lib/env";
 import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/utils/logger";
+import { meetupWindowUtc } from "@/lib/utils/time";
 
 /**
  * Showcase listings for a hosted demo.
@@ -117,7 +118,7 @@ async function seed(
     if (existingIds.has(id)) continue;
 
     const salePrice = prices[item.price];
-    const { start, end } = meetupWindow(item.day, item.hour);
+    const { start, end } = meetupWindowUtc(item.day, item.hour);
     await createHandoff({
       id,
       title: item.title,
