@@ -36,7 +36,7 @@ Validation failures include `details: [{ path, message }]`.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/api/health` | — | `status` (`ok`/`degraded`), `demoMode`, `demoPayer`, `asset`, `feeBps`, `holdWindowHours`, `fiber` (`null` when the node is down) |
+| GET | `/api/health` | — | `status` (`ok`/`degraded`), `demoMode`, `demoPayer`, `asset`, `feeBps`, `holdWindowHours`, `commit` (short git SHA on Vercel, `null` locally), `fiber` (`null` when the node is down) |
 | GET | `/api/fiber/status` | — | `version`, `pubkey`, `demoMode`, `demoPayer`, `asset`, `channels[{ channelId, state, local, remote }]`, `otherAssetChannels` |
 
 `asset`, `feeBps` and `holdWindowHours` are deployment config and are returned by

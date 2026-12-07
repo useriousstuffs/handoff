@@ -16,6 +16,8 @@ export async function GET() {
       asset: env.demoAsset,
       feeBps: env.feeBps,
       holdWindowHours: HOLD_WINDOW_MS / 3_600_000,
+      // Which build answered: lets an operator confirm a redeploy is live.
+      commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
     };
     try {
       return { status: "ok" as const, ...config, fiber: await getFiberStatus() };
