@@ -66,6 +66,24 @@ Attach a KV store and the whole document moves behind it, no code change:
 file. Writes are last-write-wins, which is acceptable for a demo store and documented in
 [architecture.md](architecture.md); a real deployment still needs a database with transactions.
 
+#### Verify the shared store is active
+
+A link being present is not proof — a warm instance answers from its own file. Prove it across a
+redeploy, which replaces every function instance:
+
+```bash
+# 1. note a listing id and its createdAt
+curl -s https://<host>/api/handoffs | jq '.data.handoffs[] | {id, status, createdAt}'
+
+# 2. redeploy (Deployments -> Redeploy, or push any commit)
+# 3. ask again
+curl -s https://<host>/api/handoffs | jq '.data.handoffs[] | {id, status, createdAt}'
+```
+
+Same ids **and the same `createdAt`** after the redeploy means the document came from KV. Without
+KV the store is a fresh `/tmp`, so the ids are re-seeded and every `createdAt` moves to the new
+deploy's clock.
+
 ## Build and run
 
 ```bash
