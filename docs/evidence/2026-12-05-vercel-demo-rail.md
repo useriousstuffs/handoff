@@ -115,11 +115,39 @@ Real mode after the refactor (FNN 0.10.1 on 8227/8237):
 { "status": "ok", "demoMode": false, "fiber": { "version": "0.10.1", "channels": 3 } }
 ```
 
+## Live deployment: KV proven by redeploy
+
+The deployed project was checked across a real redeploy, build `66bd8a0`. `/api/health` now reports
+the answering commit, which makes this check repeatable.
+
+```text
+before redeploy   ho_demo_iphone   SOLD   createdAt 2026-12-07T08:54:54.048Z
+                  ho_demo_leica    OPEN   createdAt 2026-12-07T08:54:54.039Z
+                  persistence probe (POST /api/handoffs)  createdAt 2026-12-07T09:04:41.143Z
+                  ho_demo_leica    SOLD   (after a browser lock/pay/release run)
+
+after redeploy    GET /api/health  commit=66bd8a0
+                  ho_demo_iphone   SOLD   createdAt 2026-12-07T08:54:54.048Z
+                  ho_demo_leica    SOLD   createdAt 2026-12-07T08:54:54.039Z
+                  persistence probe still present
+```
+
+A fresh deployment starts with an empty `/tmp`, so it would have re-seeded every listing with a
+`createdAt` at the new deploy's clock. The timestamps did not move, and a listing created through
+the API survived, so the document is read from the external store.
+
+```text
+/api/fiber/status   demoMode=true, 1 ChannelReady channel
+/ /rent /sell /matrix /h/ho_demo_coldcard   200
+create -> pay -> release on the new build    AWAITING_PAYMENT -> HELD -> RELEASED
+```
+
 ## Caveats that remain true
 
 - The in-process rail is per server instance; a payment must be completed on the instance that
   created the invoice. Real Fiber mode has no such limit.
-- `/tmp` is ephemeral: orders, edits and uploaded photos reset on a cold start; the showcase
-  listings re-seed.
+- Without a KV store, `/tmp` is per instance: orders, edits and uploaded photos reset on a cold
+  start and the showcase listings re-seed. The deployed project has a store attached, so this does
+  not apply there.
 - Nothing settles on CKB in demo mode.
 - Vercel import still needs **Root Directory = `handoff`**; that is a project setting, not a file.
