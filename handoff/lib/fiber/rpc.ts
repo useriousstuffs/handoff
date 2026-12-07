@@ -102,10 +102,10 @@ const channelSchema = z
       .object({
         state_name: z.string().optional(),
         // `ChannelState` uses `#[serde(tag = "state_name", content = "state_flags")]`
-        // (fiber-json-types/src/channel.rs:382), and the flags are serialized as a
-        // single pipe-joined string ("OUR_INIT_SENT|INIT_SENT"). Flag-less states
-        // (ChannelReady, Stale) omit the field entirely. It is never an array.
-        state_flags: z.string().optional(),
+        // (fiber-json-types/src/channel.rs:382). In v0.10.1 the flags arrive as a
+        // single pipe-joined string ("OUR_INIT_SENT|INIT_SENT"); the Fiber docs show
+        // an array for the same field, so accept both rather than failing list_channels.
+        state_flags: z.union([z.string(), z.array(z.string())]).optional(),
       })
       .passthrough()
       .optional(),

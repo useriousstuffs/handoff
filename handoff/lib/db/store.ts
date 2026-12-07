@@ -79,11 +79,17 @@ export class JsonStore {
   private parse(raw: string): Db {
     try {
       const parsed = JSON.parse(raw) as Partial<Db>;
+      // `RUSD` is the legacy name of the single UDT rail; normalise it on read so a
+      // stored row and the configured rail compare equal.
+      const rail = (asset: string): "CKB" | "UDT" => (asset === "CKB" ? "CKB" : "UDT");
       return {
         version: 1,
         sellers: parsed.sellers ?? [],
-        handoffs: parsed.handoffs ?? [],
-        orders: parsed.orders ?? [],
+        handoffs: (parsed.handoffs ?? []).map((handoff) => ({
+          ...handoff,
+          asset: rail(handoff.asset),
+        })),
+        orders: (parsed.orders ?? []).map((order) => ({ ...order, asset: rail(order.asset) })),
         sessions: parsed.sessions ?? [],
         events: parsed.events ?? [],
       };

@@ -15,17 +15,23 @@ process.env.RUSD_TYPE_SCRIPT ??= JSON.stringify({
 
 // Prices are sized per asset so the demo loop fits inside the testnet channel:
 // RUSD-scale listings are meaningless on the CKB rail (a 300 CKB channel cannot lock 2500 CKB).
-const PRICES: Record<"RUSD" | "CKB", [string, string, string, string]> = {
-  RUSD: ["5", "1250", "3400", "820"],
+const PRICES: Record<"UDT" | "CKB", [string, string, string, string]> = {
+  UDT: ["0.005", "0.02", "0.04", "0.01"],
   CKB: ["0.5", "1.25", "3.4", "0.82"],
 };
 
-const asset = process.env.DEMO_ASSET === "CKB" ? "CKB" : "RUSD";
+const asset = process.env.DEMO_ASSET === "CKB" ? "CKB" : "UDT";
 const [p1, p2, p3, p4] = PRICES[asset];
 
 // Every showcase listing supports both flows: a sale price and a cheaper per-unit rent.
 const RENT_FACTOR = 0.2;
-const rentFor = (sale: string) => (Number(sale.replace(/,/g, "")) * RENT_FACTOR).toFixed(2);
+// Eight decimals, then trimmed: a 0.005 cWBTC sale rents for 0.001, which a
+// two-decimal round trip would collapse to zero.
+const rentFor = (sale: string) =>
+  (Number(sale.replace(/,/g, "")) * RENT_FACTOR)
+    .toFixed(8)
+    .replace(/0+$/, "")
+    .replace(/\.$/, "");
 
 const items = [
   {

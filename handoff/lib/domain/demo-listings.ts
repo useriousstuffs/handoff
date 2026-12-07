@@ -19,14 +19,21 @@ const PHOTOS = {
   phone: "/src/assets/images/titanium_smartphone_studio_1796314012084.jpg",
 } as const;
 
-// Prices are sized per asset so the demo loop fits inside a testnet channel.
-const PRICES: Record<AssetSymbol, [string, string, string, string]> = {
-  RUSD: ["5", "1250", "3400", "820"],
+// Prices are sized per rail. The UDT rail is demoed with cWBTC, whose faucet pays
+// 100 tokens per request, so listings are priced in fractions of a coin.
+const PRICES: Record<"CKB" | "UDT", [string, string, string, string]> = {
+  UDT: ["0.005", "0.02", "0.04", "0.01"],
   CKB: ["0.5", "1.25", "3.4", "0.82"],
 };
 
 const RENT_FACTOR = 0.2;
-const rentFor = (sale: string) => (Number(sale.replace(/,/g, "")) * RENT_FACTOR).toFixed(2);
+// Eight decimals, then trimmed: a 0.005 cWBTC sale rents for 0.001, which a
+// two-decimal round trip would collapse to zero.
+const rentFor = (sale: string) =>
+  (Number(sale.replace(/,/g, "")) * RENT_FACTOR)
+    .toFixed(8)
+    .replace(/0+$/, "")
+    .replace(/\.$/, "");
 
 type DemoListing = {
   /** Stable across instances and restarts, so a shared link keeps working. */
@@ -98,7 +105,7 @@ function meetupWindow(day: number, hour: number): { start: string; end: string }
 }
 
 async function seed(
-  asset: AssetSymbol,
+  asset: "CKB" | "UDT",
   existingIds: Set<string>,
   generation: number,
 ): Promise<void> {

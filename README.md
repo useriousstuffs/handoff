@@ -35,12 +35,13 @@ built — is in [Project description](#project-description). This is the fast st
 | Release settles the hold in the channel (`Paid` / `Success`) | Implemented |
 | Cancel refunds the buyer (`Cancelled` / `Failed`) | Implemented |
 | **Meter mode** — pay per unit with invoice-free `keysend` ticks, capped, one meter per listing | Implemented — real testnet |
+| **Token rail (UDT)** — `DEMO_ASSET=UDT` + `UDT_TYPE_SCRIPT`; verified with testnet cWBTC | Implemented — real testnet hold, settle and refund |
 | **Seller payout** — seller invoice validated for the exact net, paid at release | Implemented — real testnet |
 | **`/rent` entry point** — meter-first page with live pricing maths, rentable listings, and stated limits | Implemented |
 | Listing photos (2–6 uploads, byte-sniffed, traversal-safe) | Implemented |
 | Order state machine, listing UI, proof drawer, state matrix | Implemented |
 | Responsive layout and accessibility | Verified (8 widths, contrast, focus, targets) |
-| RUSD stablecoin rail | Implemented in code, deferred — faucet returns contract error 26 |
+| RUSD stablecoin rail | Implemented in code as the UDT rail; Stable++'s own token is unusable (faucet returns contract error 26), so the rail is demonstrated with testnet **cWBTC** |
 | In-app payer | A platform-hosted testnet node, labelled as such in the UI |
 | Public relay routing | Not implemented — needs a node with a public announced address |
 | Wallet identity (CCC + JoyID) | Implemented — connect/disconnect, address recorded on the order and shown on the receipt |
@@ -498,7 +499,9 @@ optional; the defaults target the local mock rail.
 | `PAYER_RPC_TOKEN` | no | — | Bearer token for the payer node |
 | `DEMO_MODE` | no | `true` | `true` uses the demo rail, `false` uses real FNN |
 | `DEMO_PAYER` | no | `true` | Enables the in-app payer button; set `false` for a public deployment where buyers pay from their own wallet |
-| `DEMO_ASSET` | no | `CKB` | Pricing asset: `CKB` or `RUSD` |
+| `DEMO_ASSET` | no | `CKB` | Rail: `CKB` or `UDT` (`RUSD` is a legacy alias for `UDT`) |
+| `UDT_TYPE_SCRIPT` | for `UDT` | — | Exact UDT type script JSON, e.g. testnet cWBTC |
+| `UDT_SYMBOL` | no | `UDT` | Ticker shown in the UI for the UDT rail, e.g. `cWBTC` |
 | `DEMO_AUTOSEED` | no | `true` on Vercel, else `false` | Seed the four showcase listings when the store is empty |
 | `RUSD_TYPE_SCRIPT` | only for `RUSD` | — | Exact UDT type script JSON; the mock placeholder is deliberately invalid |
 | `FEE_BPS` | no | `100` | Seller fee in basis points (100 = 1%) |

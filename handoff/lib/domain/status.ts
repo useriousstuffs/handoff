@@ -8,7 +8,7 @@ export type FiberStatus = {
   pubkey: string | null;
   demoMode: boolean;
   demoPayer: boolean;
-  asset: "CKB" | "RUSD";
+  asset: string;
   channels: Array<{
     channelId: string | null;
     state: string;

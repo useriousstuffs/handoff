@@ -85,7 +85,8 @@ export type SessionView = {
   id: string;
   handoffId: string;
   status: Session["status"];
-  asset: AssetSymbol;
+  /** Ticker shown for the session, e.g. `CKB` or `cWBTC`. */
+  asset: string;
   amountPerUnit: string;
   maxUnits: number;
   unitsUsed: number;
@@ -142,7 +143,7 @@ export async function startSession(input: {
   }
 
   const asset = getAssetConfig();
-  assertAssetMatchesConfig(handoff.asset, asset.symbol);
+  assertAssetMatchesConfig(handoff.asset, asset.rail);
 
   if (
     !Number.isInteger(input.maxUnits) ||

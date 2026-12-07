@@ -10,7 +10,7 @@ import {
   setPayoutInvoice as setPayoutInvoiceRecord,
 } from "@/lib/db/repo";
 import type { Event, Order } from "@/lib/db/types";
-import { getEnv } from "@/lib/env";
+import { getEnv, normalizeAsset } from "@/lib/env";
 import {
   formatUnits,
   fromHexQuantity,
@@ -72,7 +72,9 @@ export function assertAssetMatchesConfig(
   handoffAsset: AssetSymbol,
   configAsset: AssetSymbol,
 ): void {
-  if (handoffAsset === configAsset) return;
+  // `RUSD` and `UDT` name the same rail: the token is identified by its type
+  // script, not by the ticker, so legacy rows must not be rejected.
+  if (normalizeAsset(handoffAsset) === normalizeAsset(configAsset)) return;
   throw new AppError(
     "CONFLICT",
     `This listing is priced in ${handoffAsset}, but this deployment settles ${configAsset}.`,
@@ -95,7 +97,7 @@ export async function createOrder(
   const env = getEnv();
   const asset = getAssetConfig();
   // Fail before touching the node: a mismatched listing must not mint an invoice.
-  assertAssetMatchesConfig(handoff.asset, asset.symbol);
+  assertAssetMatchesConfig(handoff.asset, asset.rail);
 
   const mode = handoff.mode ?? "BOTH";
   if (mode === "RENT" || !handoff.price) {
@@ -139,7 +141,7 @@ export async function createOrder(
     amount: formatUnits(amount, asset.decimals, asset.decimals),
     fee: formatUnits(fee, asset.decimals, asset.decimals),
     feeBps: env.feeBps,
-    asset: asset.symbol,
+    asset: asset.rail,
     invoiceAddress: invoice.invoice_address,
     paymentHash,
     preimage,
@@ -363,7 +365,7 @@ export async function setPayoutInvoice(
   if (handoff.status === "CANCELLED") {
     throw new AppError("CONFLICT", "This handoff is cancelled", 409);
   }
-  assertAssetMatchesConfig(handoff.asset, getAssetConfig().symbol);
+  assertAssetMatchesConfig(handoff.asset, getAssetConfig().rail);
 
   const active = await getActiveOrderForHandoff(handoffId);
   if (!active && !handoff.price) {

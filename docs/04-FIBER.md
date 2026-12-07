@@ -254,6 +254,26 @@ Testnet faucet/liquidity is limited; the flow is the same at any size.
 
 ---
 
+## UDT rail (testnet cWBTC)
+
+Fiber carries UDTs when both nodes whitelist the token and a channel is funded with it. Verified on
+v0.10.1 (`evidence/2026-12-07-cwbtc-udt-rail.md`):
+
+| Fact | Value |
+|---|---|
+| Token | cWBTC, 8 decimals, faucet `https://faucet-cwbtc.ckb.dev` (100 per claim, no CAPTCHA) |
+| Type script | `0x25c29dc3…75bb` type, args `0x9a108653…00000000` |
+| Cell dep | `0xbf6fb538…7f5f:0`, `dep_type: code` |
+| Node config | `ckb.udt_whitelist` entry on **both** nodes, `auto_accept_amount: 1000000000` (10 cWBTC) |
+| Channel | `open_channel` with `funding_udt_type_script`; a standard V2 token channel reserves 185 CKB per side |
+| Invoice | `udt_type_script` on `new_invoice` **and** `send_payment`; `currency` stays `Fibt` (the chain, not the token) |
+| Amounts | Base units as hex: `0x5f5e100` = 1 cWBTC |
+
+`RUSD` in this repo is only a config alias for the same rail; the Stable++ token itself is still
+unusable because its faucet rejects transfers with contract error 26.
+
+---
+
 ## Sources
 
 - RPC overview: https://www.fiber.world/docs/api-reference

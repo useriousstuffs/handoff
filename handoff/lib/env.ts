@@ -24,8 +24,12 @@ const envSchema = z.object({
   PAYER_RPC_TOKEN: z.string().min(1).optional(),
   DEMO_MODE: z.enum(["true", "false"]).default("true"),
   DEMO_PAYER: z.enum(["true", "false"]).default("true"),
-  DEMO_ASSET: z.enum(["CKB", "RUSD"]).default("CKB"),
+  DEMO_ASSET: z.enum(["CKB", "UDT", "RUSD"]).default("CKB"),
   DEMO_AUTOSEED: z.enum(["true", "false"]).optional(),
+  /** UDT rail: the token's type script. `RUSD_TYPE_SCRIPT` is kept as a legacy alias. */
+  UDT_TYPE_SCRIPT: z.string().optional(),
+  /** Display ticker for the UDT rail, e.g. `cWBTC`. */
+  UDT_SYMBOL: z.string().min(1).max(12).optional(),
   RUSD_TYPE_SCRIPT: z.string().optional(),
   // Optional shared store for serverless hosts (Vercel KV / Upstash Redis REST).
   KV_REST_API_URL: z.string().url().optional(),
@@ -43,7 +47,11 @@ const envSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
 });
 
-export type AssetSymbol = "CKB" | "RUSD";
+export type AssetSymbol = "CKB" | "UDT" | "RUSD";
+/** `RUSD` is the legacy name of the same UDT rail; both settle the configured token. */
+export function normalizeAsset(asset: AssetSymbol): "CKB" | "UDT" {
+  return asset === "CKB" ? "CKB" : "UDT";
+}
 export type RusdTypeScript = z.infer<typeof scriptSchema>;
 
 export type AppEnv = {
@@ -53,9 +61,12 @@ export type AppEnv = {
   payerRpcToken: string | null;
   demoMode: boolean;
   demoPayer: boolean;
-  demoAsset: AssetSymbol;
+  /** Normalized rail: `CKB` or `UDT` (never the legacy `RUSD` name). */
+  demoAsset: "CKB" | "UDT";
+  /** Ticker shown in the UI for the configured rail, e.g. `CKB` or `cWBTC`. */
+  assetSymbol: string;
   demoAutoSeed: boolean;
-  rusdTypeScript: RusdTypeScript | null;
+  udtTypeScript: RusdTypeScript | null;
   /** Shared JSON-document store when KV/Redis REST is configured; otherwise a file. */
   kvRest: { url: string; token: string } | null;
   feeBps: number;
@@ -99,24 +110,28 @@ export function getEnv(): AppEnv {
   }
 
   const value = raw.data;
-  let rusdTypeScript: RusdTypeScript | null = null;
+  const rawScript = value.UDT_TYPE_SCRIPT ?? value.RUSD_TYPE_SCRIPT;
+  let udtTypeScript: RusdTypeScript | null = null;
 
-  if (value.RUSD_TYPE_SCRIPT && value.RUSD_TYPE_SCRIPT.trim() !== "") {
+  if (rawScript && rawScript.trim() !== "") {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(value.RUSD_TYPE_SCRIPT);
+      parsed = JSON.parse(rawScript);
     } catch {
-      throw new Error("RUSD_TYPE_SCRIPT must be valid JSON");
+      throw new Error("UDT_TYPE_SCRIPT must be valid JSON");
     }
     const script = scriptSchema.safeParse(parsed);
     if (!script.success) {
-      throw new Error("RUSD_TYPE_SCRIPT must contain code_hash, hash_type and args");
+      throw new Error("UDT_TYPE_SCRIPT must contain code_hash, hash_type and args");
     }
-    rusdTypeScript = script.data;
+    udtTypeScript = script.data;
   }
 
-  if (value.DEMO_ASSET === "RUSD" && !rusdTypeScript) {
-    throw new Error("DEMO_ASSET=RUSD requires RUSD_TYPE_SCRIPT");
+  // `RUSD` was the original name of the single UDT rail; it still configures the
+  // same thing, so treat it as `UDT` everywhere below.
+  const demoAsset: "CKB" | "UDT" = value.DEMO_ASSET === "CKB" ? "CKB" : "UDT";
+  if (demoAsset === "UDT" && !udtTypeScript) {
+    throw new Error("DEMO_ASSET=UDT requires UDT_TYPE_SCRIPT (or the legacy RUSD_TYPE_SCRIPT)");
   }
 
   cached = {
@@ -126,13 +141,15 @@ export function getEnv(): AppEnv {
     payerRpcToken: value.PAYER_RPC_TOKEN ?? null,
     demoMode: value.DEMO_MODE === "true",
     demoPayer: value.DEMO_PAYER === "true",
-    demoAsset: value.DEMO_ASSET,
+    demoAsset,
+    assetSymbol:
+      demoAsset === "CKB" ? "CKB" : (value.UDT_SYMBOL ?? (value.DEMO_ASSET === "RUSD" ? "RUSD" : "UDT")),
     // A hosted demo starts with an empty /tmp, so it seeds itself unless told not to.
     demoAutoSeed: value.DEMO_AUTOSEED
       ? value.DEMO_AUTOSEED === "true"
       : Boolean(process.env.VERCEL),
     kvRest: resolveKvRest(value),
-    rusdTypeScript,
+    udtTypeScript,
     feeBps: value.FEE_BPS,
     payerMaxFeeBps: value.PAYER_MAX_FEE_BPS,
     paymentTimeoutSeconds: value.PAYMENT_TIMEOUT_SECONDS,

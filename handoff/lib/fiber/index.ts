@@ -41,7 +41,10 @@ export async function getInvoiceCurrency(): Promise<Currency> {
 }
 
 export type AssetConfig = {
-  symbol: AssetSymbol;
+  /** Rail the deployment settles: `CKB` or the configured `UDT`. */
+  rail: "CKB" | "UDT";
+  /** Ticker shown to users, e.g. `CKB` or `cWBTC`. */
+  symbol: string;
   decimals: number;
   udtTypeScript: CkbScript | null;
 };
@@ -49,12 +52,12 @@ export type AssetConfig = {
 export function getAssetConfig(): AssetConfig {
   const env = getEnv();
   return {
-    symbol: env.demoAsset,
-    // 1 CKB = 100,000,000 shannons (verified on-chain: a 500 CKB channel funds
-    // 0xba43b7400 = 50,000,000,000). RUSD uses 8 decimals too: the Stable++
-    // faucet cell holds 55,206,000,000,000 base units = 552,060.00000000 RUSD.
+    rail: env.demoAsset,
+    symbol: env.assetSymbol,
+    // Every asset on this network uses 8 decimals: 1 CKB = 100,000,000 shannons,
+    // and the cWBTC faucet reports `decimals: 8` for its token as well.
     decimals: 8,
-    udtTypeScript: env.demoAsset === "RUSD" ? env.rusdTypeScript : null,
+    udtTypeScript: env.demoAsset === "UDT" ? env.udtTypeScript : null,
   };
 }
 

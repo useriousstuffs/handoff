@@ -1,3 +1,4 @@
+import { getAssetConfig } from "@/lib/fiber";
 import { getFiberStatus } from "@/lib/domain/status";
 import { HOLD_WINDOW_MS } from "@/lib/domain/orders";
 import { getEnv } from "@/lib/env";
@@ -13,7 +14,7 @@ export async function GET() {
     const config = {
       demoMode: env.demoMode,
       demoPayer: env.demoPayer,
-      asset: env.demoAsset,
+      asset: getAssetConfig().symbol,
       feeBps: env.feeBps,
       holdWindowHours: HOLD_WINDOW_MS / 3_600_000,
       // Which build answered: lets an operator confirm a redeploy is live.

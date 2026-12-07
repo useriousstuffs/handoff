@@ -99,10 +99,15 @@ export interface FeeBreakdown {
  * Ticker shown next to amounts. Defaults to RUSD (the design's asset) and is
  * switched to the runtime asset from /api/fiber/status (CKB on the demo rail).
  */
-let assetLabel = 'RUSD';
+let assetLabel = 'CKB';
 
+/**
+ * Amount ticks come from deployment config, so the label must accept whatever
+ * ticker the server reports (CKB, cWBTC, RUSD, …) instead of guessing.
+ */
 export function setAssetLabel(label: string): void {
-  assetLabel = label.trim().toUpperCase() === 'CKB' ? 'CKB' : 'RUSD';
+  const value = label.trim();
+  assetLabel = value === '' ? 'CKB' : value.toUpperCase() === 'CKB' ? 'CKB' : value;
 }
 
 export function getAssetLabel(): string {

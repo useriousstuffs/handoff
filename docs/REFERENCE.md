@@ -84,7 +84,8 @@ When something is unknown:
 - [x] Wire imported design store to the Fiber API (mock Fiber loop verified)
 - [x] Real FNN v0.10.1 testnet E2E — CKB hold invoice Received → Paid/Success, cancel → Cancelled/Failed
 - [x] **Real E2E through the product** — app API/UI create → pay → HELD → release → on-chain Paid/Success, public channel, see `evidence/2026-12-04-real-app-e2e.md`
-- [ ] Real RUSD channel/payment on testnet — **deferred (CKB rail in use)**; faucet blocked by error 26, see `evidence/2026-12-04-rusd-blocked.md`; `scripts/rusd-smoke.mjs` ready
+- [x] **cWBTC UDT rail** — `DEMO_ASSET=UDT` + `UDT_TYPE_SCRIPT`; both nodes whitelist the token, a 20 cWBTC channel reached `ChannelReady`, and hold invoices settled **and** refunded on testnet, then again through the product API: `evidence/2026-12-07-cwbtc-udt-rail.md`
+- [ ] Real RUSD (Stable++ token) channel/payment — still blocked by the Stable++ faucet (error 26); the UDT rail now covers the same capability with cWBTC
 - [ ] Public relay routing (bottle/bracer Init did not complete locally; VPS/public address next)
 - [x] **Final E2E** — real settle + real refund through the product, mock loop, 35 tests / 45 UI steps at that date (77 tests today), 40 layout checks: `evidence/2026-12-04-final-e2e.md`
 - [x] **Fiber API audit** — every value and claim checked against FNN v0.10.1; chain→currency, expiry units, hold semantics, status enums, channel states, keysend fields: `evidence/2026-12-05-fiber-api-audit.md`

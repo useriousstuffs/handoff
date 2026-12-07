@@ -26,15 +26,23 @@ describe("list_channels response shape", () => {
             local_balance: "0x1",
             remote_balance: "0x0",
           },
+          {
+            channel_id: "0x03",
+            // The Fiber docs show the same field as an array; both shapes must parse.
+            state: { state_name: "NegotiatingFunding", state_flags: ["OUR_INIT_SENT", "INIT_SENT"] },
+            local_balance: "0x1",
+            remote_balance: "0x0",
+          },
         ],
       }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
     const channels = await new FiberRpcClient("http://127.0.0.1:1").listChannels();
-    expect(channels.channels).toHaveLength(2);
+    expect(channels.channels).toHaveLength(3);
     expect(channels.channels[0]?.state?.state_flags).toBeUndefined();
     expect(channels.channels[1]?.state?.state_flags).toBe("OUR_INIT_SENT|INIT_SENT");
+    expect(channels.channels[2]?.state?.state_flags).toEqual(["OUR_INIT_SENT", "INIT_SENT"]);
 
     vi.unstubAllGlobals();
   });
