@@ -49,6 +49,16 @@ POST same endpoint { buyerAddress: "not-an-address" }
 /h/<id>                 receipt renders "BUYER WALLET ckt1qzda0…eatkj0"
 ```
 
+Live deployment, build `e8e6045` (confirmed through `/api/health.commit`):
+
+```text
+GET  /                     "CONNECT WALLET" in the header
+click                      CCC dialog opens with the six wallets above (live-wallet.png)
+POST /api/handoffs/ho_demo_rtx4090/orders { buyerAddress }   -> 200, address stored
+GET  /h/ho_demo_rtx4090    "BUYER WALLET ckt1qzda0…eatkj0" above "ESCROW SUM"
+console                    0 errors
+```
+
 ## Limits, stated plainly
 
 - Signing in needs a real wallet (JoyID passkey, extension, …). The connector dialog and its wallet
