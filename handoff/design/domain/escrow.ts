@@ -39,6 +39,8 @@ export type ErrorScenario =
 export interface EscrowOrder {
   id: string;
   handoffId: string;
+  /** Buyer's CKB address when they connected a wallet (identity only). */
+  buyerAddress?: string | null;
   status: OrderStatus;
   invoiceStatus: InvoiceStatus;
   paymentStatus: PaymentStatus;

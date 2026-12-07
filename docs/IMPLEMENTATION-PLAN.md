@@ -166,7 +166,7 @@ UI must keep labelling it as a platform node.
 | P6 | Demo data consistency | Seed listings carry two photos like new ones | Done — `scripts/seed.ts` uploads two per listing; `npm run seed` verified |
 | P7 | Hosted deployment + public merchant node | Public URL completes the loop | Partial — app hosted on Vercel (`handoff-3.vercel.app`, demo rail + KV store); a public Fiber node is still open |
 | P8 | Demo walkthrough recording | 3-minute video, real payment on camera | **Open** |
-| P9 | Wallet identity (W0) | Connect + address on order | **Open** |
+| P9 | Wallet identity (W0) | Connect + address on order | Done — CCC connector (JoyID, OKX, UniSat…), address validated, stored and shown on the receipt; payments unchanged — see `evidence/2026-12-07-wallet-identity.md` |
 | P10 | Browser payments (W1-W3) | Browser-funded channel pays an invoice | **Blocked** on WSS peer + public merchant (§6) |
 
 P6-P9 are the path to "submission-ready"; P10 is post-hackathon unless the infrastructure appears.

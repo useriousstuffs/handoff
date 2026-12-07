@@ -86,6 +86,13 @@ export const updateHandoffSchema = z
 
 export const createOrderSchema = z.object({
   buyerLabel: z.string().trim().min(1).max(60).default("Demo buyer"),
+  // CKB bech32 address (ckb1… mainnet, ckt1… testnet). Identity only: the payment
+  // still comes from the configured payer, so nothing here can move funds.
+  buyerAddress: z
+    .string()
+    .trim()
+    .regex(/^(ckb|ckt)1[0-9a-z]{20,120}$/, "Enter a CKB address")
+    .optional(),
 });
 
 export const startSessionSchema = z.object({

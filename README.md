@@ -43,8 +43,9 @@ built — is in [Project description](#project-description). This is the fast st
 | RUSD stablecoin rail | Implemented in code, deferred — faucet returns contract error 26 |
 | In-app payer | A platform-hosted testnet node, labelled as such in the UI |
 | Public relay routing | Not implemented — needs a node with a public announced address |
-| Browser wallet connection | Not implemented |
-| Hosted deployment | Not deployed — Vercel-ready: set Root Directory `handoff` and `FIBER_RPC_URL=demo` |
+| Wallet identity (CCC + JoyID) | Implemented — connect/disconnect, address recorded on the order and shown on the receipt |
+| Browser-funded payments | Not implemented — payments still come from the platform testnet payer |
+| Hosted deployment | Live at https://handoff-3.vercel.app (demo rail + KV store) |
 
 **Run it locally (about two minutes, no funds needed)**
 
@@ -672,8 +673,9 @@ None of the following is implemented:
 
 1. Restore the RUSD rail once Stable++ fixes its faucet or supplies testnet RUSD.
 2. Run the merchant node on a host with a public address so payments can arrive over public relays.
-3. Replace the demo payer with a browser wallet. This is an infrastructure phase, not a UI toggle: it
-   needs a browser Fiber node, a `/wss/` peer, funded channel liquidity and an announced merchant node.
+3. Browser-funded payments. Wallet **identity** already ships (CCC connect, address on the order);
+   paying from that wallet is an infrastructure phase, not a UI toggle: it needs a browser Fiber
+   node, a `/wss/` peer, funded channel liquidity and an announced merchant node.
    See [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md) §6 (W0-W3).
 4. Move the seller payout to a separate wallet per seller (today the escrow node pays the
    seller's invoice from its own balance, which is correct but couples payout liquidity to one

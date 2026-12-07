@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createHandoffSchema, updateHandoffSchema } from "@/lib/http/validation";
+import { createHandoffSchema, createOrderSchema, updateHandoffSchema } from "@/lib/http/validation";
 
 const base = {
   title: "Coldcard Q",
@@ -140,5 +140,34 @@ describe("updateHandoffSchema — editing terms", () => {
     expect(updateHandoffSchema.safeParse({ mode: "SALE", salePrice: "0" }).success).toBe(false);
     expect(updateHandoffSchema.safeParse({ mode: "SALE", salePrice: "abc" }).success).toBe(false);
     expect(updateHandoffSchema.safeParse({ mode: "RENT", rentPrice: "-1" }).success).toBe(false);
+  });
+});
+
+describe("createOrderSchema - buyer identity", () => {
+  it("accepts a testnet or mainnet CKB address and ignores the field when absent", () => {
+    expect(
+      createOrderSchema.safeParse({
+        buyerAddress:
+          "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtn00x47gahkqj053ljxutk6sfceytv3qqeatkj0",
+      }).success,
+    ).toBe(true);
+    expect(
+      createOrderSchema.safeParse({
+        buyerAddress:
+          "ckb1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtn00x47gahkqj053ljxutk6sfceytv3qqeatkj0",
+      }).success,
+    ).toBe(true);
+    expect(createOrderSchema.parse({}).buyerLabel).toBe("Demo buyer");
+  });
+
+  it("rejects anything that is not a CKB address", () => {
+    for (const bad of [
+      "0x97042a6c46ea582457526ee1fcee98f91be9b44d",
+      "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqtn00x47gahkqj053ljxutk6sfceytv3qqeatkj!",
+      "https://example.com/ckt1",
+      "ckt1",
+    ]) {
+      expect(createOrderSchema.safeParse({ buyerAddress: bad }).success).toBe(false);
+    }
   });
 });

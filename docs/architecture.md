@@ -124,7 +124,9 @@ absent.
 
 ## Dependencies and boundaries
 
-- **No custom contracts, no wallet SDK, no external database, no third-party services.**
+- **No custom contracts, no external database, no third-party services at runtime except the wallet
+  connector.** The buyer's wallet (CCC: JoyID, OKX, UniSat…) is used for **identity only**; it never
+  signs or funds a payment in this build.
 - The only runtime dependency is an FNN RPC endpoint (two when the demo payer is enabled). Setting
   `FIBER_RPC_URL=demo` removes even that: the rail in `lib/fiber/demo-rail.ts` runs in process.
 - The demo rail mirrors FNN semantics — including the receiver-side `Payment session not found` —

@@ -52,6 +52,11 @@ from them.
 | GET | `/api/handoffs/:id` | — | `{ handoff, order: PublicOrder \| null }` (active order only) |
 | PATCH | `/api/handoffs/:id` | `updateHandoffSchema` | `{ handoff, order }` with new mode and prices |
 
+`POST /api/handoffs/:id/orders` takes `{ buyerLabel?: string, buyerAddress?: string }`. The address
+is optional, must be a CKB bech32 address (`ckb1…` or `ckt1…`) and is **identity only**: it is stored
+on the order and shown on the receipt, while the payment still comes from the configured Fiber
+payer. Nothing in this field can move funds.
+
 `updateHandoffSchema` is the mode/prices subset of the create schema:
 
 ```ts

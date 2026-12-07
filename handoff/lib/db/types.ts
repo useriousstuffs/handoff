@@ -47,6 +47,8 @@ export type Order = {
   id: string;
   handoffId: string;
   buyerLabel: string;
+  /** Buyer's own CKB address from a connected wallet; identity only, not the payer. */
+  buyerAddress?: string;
   status: OrderStatus;
   amount: string;
   fee: string;

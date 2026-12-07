@@ -12,7 +12,7 @@ export async function POST(
   const { id } = await params;
   return jsonHandler(async () => {
     const input = await parseJsonBody(request, createOrderSchema);
-    const order = await createOrder(id, input.buyerLabel ?? "Demo buyer");
+    const order = await createOrder(id, input.buyerLabel ?? "Demo buyer", input.buyerAddress);
     return toPublicOrder(order);
   });
 }

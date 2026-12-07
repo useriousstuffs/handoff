@@ -10,3 +10,4 @@ Thumbs.db
 .env.*.local
 *.pem
 
+.git-commit-msg.txt

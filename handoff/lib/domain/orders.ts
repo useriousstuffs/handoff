@@ -81,7 +81,11 @@ export function assertAssetMatchesConfig(
   );
 }
 
-export async function createOrder(handoffId: string, buyerLabel: string): Promise<Order> {
+export async function createOrder(
+  handoffId: string,
+  buyerLabel: string,
+  buyerAddress?: string,
+): Promise<Order> {
   const handoff = await getHandoff(handoffId);
   if (!handoff) throw new AppError("NOT_FOUND", "Handoff not found", 404);
   if (handoff.status !== "OPEN") {
@@ -130,6 +134,7 @@ export async function createOrder(handoffId: string, buyerLabel: string): Promis
     id: newId("ord"),
     handoffId: handoff.id,
     buyerLabel: buyerLabel.trim() || "Demo buyer",
+    ...(buyerAddress ? { buyerAddress } : {}),
     status: "AWAITING_PAYMENT",
     amount: formatUnits(amount, asset.decimals, asset.decimals),
     fee: formatUnits(fee, asset.decimals, asset.decimals),

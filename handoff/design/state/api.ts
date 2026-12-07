@@ -35,6 +35,7 @@ type ApiHandoff = {
 type ApiOrder = {
   id: string;
   handoffId: string;
+  buyerAddress?: string;
   status: OrderStatus;
   amount: string;
   fee: string;
@@ -119,6 +120,7 @@ function mapOrder(order: ApiOrder | null): EscrowOrder | null {
   return {
     id: order.id,
     handoffId: order.handoffId,
+    ...(order.buyerAddress ? { buyerAddress: order.buyerAddress } : {}),
     status: order.status,
     invoiceStatus: (order.invoiceStatus ?? "None") as InvoiceStatus,
     paymentStatus: (order.paymentStatus ?? "None") as PaymentStatus,
@@ -267,10 +269,16 @@ export async function updateHandoffApi(
   return mapHandoff(view.handoff, view.order);
 }
 
-export async function createOrderApi(handoffId: string): Promise<EscrowOrder> {
+export async function createOrderApi(
+  handoffId: string,
+  buyerAddress?: string | null,
+): Promise<EscrowOrder> {
   const order = await api<ApiOrder>(`/api/handoffs/${encodeURIComponent(handoffId)}/orders`, {
     method: "POST",
-    body: JSON.stringify({ buyerLabel: "Demo buyer" }),
+    body: JSON.stringify({
+      buyerLabel: "Demo buyer",
+      ...(buyerAddress ? { buyerAddress } : {}),
+    }),
   });
   return mapRequired(order);
 }

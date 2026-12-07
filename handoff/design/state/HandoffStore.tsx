@@ -39,6 +39,9 @@ interface HandoffContextValue {
   /** Hold invoice window in hours, from the server's final_expiry_delta. */
   holdWindowHours: number;
   demoWalletBalanceRusd: string;
+  /** Buyer wallet address from the CCC connector, or null when not connected. */
+  walletAddress: string | null;
+  setWalletAddress: (address: string | null) => void;
   isBusyId: string | null;
   busyActionLabel: string | null;
   getHandoff: (id: string) => HandoffItem | undefined;
@@ -122,6 +125,12 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PersistedState>(() => loadInitialState());
   const [isBusyId, setIsBusyId] = useState<string | null>(null);
   const [busyActionLabel, setBusyActionLabel] = useState<string | null>(null);
+  // Buyer identity from the wallet connector. Deliberately not persisted: a page
+  // reload asks the connector again rather than trusting a stale localStorage value.
+  const [walletAddress, setWalletAddressState] = useState<string | null>(null);
+  const setWalletAddress = useCallback((address: string | null) => {
+    setWalletAddressState((prev) => (prev === address ? prev : address));
+  }, []);
   // Ticker for amounts; hydrated from the node's configured asset.
   const [assetLabel, setAssetLabelState] = useState(getAssetLabel());
   // Fee and hold window are server config, not design copy: hydrate them so the
@@ -283,7 +292,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
       setIsBusyId(handoffId);
       setBusyActionLabel('Creating hold invoice…');
       try {
-        const order = await createOrderApi(target.id);
+        const order = await createOrderApi(target.id, walletAddress);
         upsertHandoff({ ...target, status: 'RESERVED', order });
       } catch (error) {
         const fallback = target.order ?? createOrderForHandoff(target);
@@ -300,7 +309,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, upsertHandoff]
+    [getHandoff, upsertHandoff, walletAddress]
   );
 
   const payWithDemoWallet = useCallback(
@@ -380,7 +389,7 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
       setIsBusyId(handoffId);
       setBusyActionLabel('Preparing fresh hold invoice…');
       try {
-        const order = await createOrderApi(target.id);
+        const order = await createOrderApi(target.id, walletAddress);
         upsertHandoff({ ...target, status: 'RESERVED', order });
       } catch {
         const fallback = target.order ?? createOrderForHandoff(target);
@@ -394,8 +403,9 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         setBusyActionLabel(null);
       }
     },
-    [getHandoff, upsertHandoff]
+    [getHandoff, upsertHandoff, walletAddress]
   );
+
 
   const refreshStatus = useCallback(
     async (handoffId: string) => {
@@ -533,6 +543,8 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
         feeBps: deployment.feeBps,
         holdWindowHours: deployment.holdWindowHours,
         demoWalletBalanceRusd: state.demoWalletBalanceRusd,
+        walletAddress,
+        setWalletAddress,
         isBusyId,
         busyActionLabel,
         getHandoff,

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { SealMark } from './SealMark';
+import { WalletButton } from './WalletButton';
 
 interface TopBarProps {
   currentPath: string;
@@ -131,8 +132,11 @@ export function TopBar({ currentPath, onNavigate }: TopBarProps) {
           </a>
         </nav>
 
-        {/* Zone 3: 1 signature die-cut orange sticker primary action */}
+        {/* Zone 3: wallet identity + 1 signature die-cut orange sticker primary action */}
         <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden sm:block">
+            <WalletButton />
+          </div>
           <button
             type="button"
             onClick={() => handleLink('/sell')}

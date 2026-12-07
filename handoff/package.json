@@ -23,6 +23,7 @@
     "e2e:payout": "node scripts/real-payout-e2e.mjs"
   },
   "dependencies": {
+    "@ckb-ccc/connector-react": "^2.3.1",
     "lucide-react": "^0.546.0",
     "next": "16.5.0",
     "react": "19.3.1",

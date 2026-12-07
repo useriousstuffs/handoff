@@ -273,6 +273,17 @@ export function EscrowReceiptCard({
           </div>
         )}
 
+        {handoff.order?.buyerAddress && (
+          <div className="flex items-center justify-between gap-3 rounded-[12px] bg-[#F0F0F0] px-3.5 py-2.5 text-xs">
+            <span className="font-condensed font-bold uppercase tracking-wider text-[#525252]">
+              Buyer wallet
+            </span>
+            <span className="font-mono text-[11px] font-bold text-[#181818] break-all text-right">
+              {handoff.order.buyerAddress}
+            </span>
+          </div>
+        )}
+
         {/* Escrow Amount Ledger */}
         <div className="space-y-3">
           <div className="flex items-baseline justify-between gap-4">
