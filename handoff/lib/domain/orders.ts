@@ -473,10 +473,17 @@ export async function cancelOrder(orderId: string): Promise<Order> {
   }
 
   const cancelledInvoice = await getEscrowClient().cancelInvoice(order.paymentHash);
-  // Keep the receipt truthful: cancelling a held invoice fails the payer session.
-  const paymentStatus = await readPaymentStatus(order.paymentHash, {
+  // Cancelling a held invoice fails the payer session, but not instantly: poll briefly so
+  // the receipt records the resolved status instead of a stale Inflight.
+  let paymentStatus = await readPaymentStatus(order.paymentHash, {
     includePayer: getEnv().demoPayer,
   }).catch(() => null);
+  for (let attempt = 0; attempt < 8 && paymentStatus === "Inflight"; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    paymentStatus = await readPaymentStatus(order.paymentHash, {
+      includePayer: getEnv().demoPayer,
+    }).catch(() => null);
+  }
   const cancelled: Order = {
     ...transition(order, { type: "CANCEL" }),
     invoiceStatus: cancelledInvoice.status,

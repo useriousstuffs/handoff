@@ -2,7 +2,10 @@
 // the running app, stop it, and confirm the channel actually moved that much.
 // Requires: app on :3000 (real mode), payer FNN on 8237, escrow FNN on 8227.
 const BASE = process.env.BASE ?? "http://127.0.0.1:3000";
+const ESCROW_RPC = process.env.ESCROW_RPC ?? "http://127.0.0.1:8227";
 const PAYER_RPC = process.env.PAYER_RPC ?? "http://127.0.0.1:8237";
+
+import { ensurePeers } from "./lib/real-peers.mjs";
 
 const request = async (path, method, body) => {
   const response = await fetch(`${BASE}${path}`, {
@@ -33,10 +36,18 @@ const rpc = async (method, params = []) => {
   return payload.result;
 };
 
+console.log("peers:", JSON.stringify(await ensurePeers({ escrowRpc: ESCROW_RPC, payerRpc: PAYER_RPC })));
+
 const listings = (await get("/api/handoffs")).payload.data.handoffs;
-const listing = listings.find((entry) => entry.status === "OPEN");
-if (!listing) throw new Error("no OPEN listing to meter");
-console.log(`listing ${listing.id} @ ${listing.price} ${listing.asset}/unit`);
+// Metering needs a listing that actually advertises a per-unit rental price; an
+// escrow-only listing refuses the meter with 409 by design.
+const listing = listings.find(
+  (entry) => entry.status === "OPEN" && entry.rentPrice && entry.mode !== "SALE",
+);
+if (!listing) throw new Error("no OPEN rentable listing to meter (run npm run seed first)");
+console.log(
+  `listing ${listing.id} @ ${listing.rentPrice} ${listing.asset}/unit (mode ${listing.mode ?? "BOTH"})`,
+);
 
 // Close a meter left running by an earlier crash so the run is repeatable.
 const existing = await get(`/api/sessions?handoffId=${listing.id}`);

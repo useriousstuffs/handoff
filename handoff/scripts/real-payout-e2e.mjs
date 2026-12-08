@@ -4,6 +4,7 @@
 // Demo topology note: only two nodes run locally, so the payer node also acts as the
 // seller's wallet. The economics still prove the mechanism — after both legs the escrow
 // node keeps exactly the seller fee and the seller wallet is down exactly that fee.
+import { ensurePeers } from "./lib/real-peers.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:3000";
 const ESCROW_RPC = process.env.ESCROW_RPC ?? "http://127.0.0.1:8227";
 const PAYER_RPC = process.env.PAYER_RPC ?? "http://127.0.0.1:8237";
@@ -52,6 +53,8 @@ const uploadTwoPhotos = async () => {
   return uploaded.payload.data.images;
 };
 
+console.log("peers:", JSON.stringify(await ensurePeers({ escrowRpc: ESCROW_RPC, payerRpc: PAYER_RPC })));
+
 const createListing = async (images) => {
   const listing = await appFetch("/api/handoffs", {
     method: "POST",
@@ -59,7 +62,8 @@ const createListing = async (images) => {
     body: JSON.stringify({
       title: "Payout E2E listing",
       description: "Exercises the seller payout path end to end.",
-      price: String(PRICE),
+      mode: "SALE",
+      salePrice: String(PRICE),
       meetupStart: new Date(Date.now() + 86_400_000).toISOString(),
       meetupEnd: new Date(Date.now() + 90_000_000).toISOString(),
       location: "Sightglass Coffee, SoMa",

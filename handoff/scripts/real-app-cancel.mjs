@@ -1,3 +1,4 @@
+import { ensurePeers } from "./lib/real-peers.mjs";
 /**
  * Real-rail cancel path, driven through the product API:
  * create → order → pay (real hold) → sync to HELD → cancel → refund.
@@ -56,6 +57,7 @@ async function waitForOrder(orderId, status, attempts = 40) {
 
 const status = await http("/api/fiber/status");
 if (status.demoMode) throw new Error("App is running mock; start it with npm run serve:real");
+console.log("peers:", JSON.stringify(await ensurePeers({ escrowRpc: ESCROW, payerRpc: PAYER })));
 if (status.asset !== "CKB") throw new Error(`Expected DEMO_ASSET=CKB, got ${status.asset}`);
 if (!status.demoPayer) throw new Error("DEMO_PAYER must be true");
 
@@ -89,7 +91,8 @@ const handoff = await http("/api/handoffs", {
   body: JSON.stringify({
     title: `Real cancel path ${stamp}`,
     description: "Created by scripts/real-app-cancel.mjs to prove the refund path on Fiber testnet.",
-    price: "0.5",
+    mode: "SALE",
+    salePrice: "0.5",
     meetupStart: start.toISOString(),
     meetupEnd: end.toISOString(),
     location: "Berlin · Hermannplatz",
@@ -116,7 +119,12 @@ console.log("payer channels while held:", JSON.stringify(afterHold));
 
 const cancelled = await http(`/api/orders/${created.id}/cancel`, { method: "POST" });
 const nodeCancelled = await fiber(ESCROW, "get_invoice", [{ payment_hash: cancelled.paymentHash }]);
-const payCancelled = await fiber(PAYER, "get_payment", [{ payment_hash: cancelled.paymentHash }]);
+// The payer session resolves to Failed asynchronously; give it a moment before asserting.
+let payCancelled = await fiber(PAYER, "get_payment", [{ payment_hash: cancelled.paymentHash }]);
+for (let attempt = 0; attempt < 20 && payCancelled.status === "Inflight"; attempt++) {
+  await sleep(500);
+  payCancelled = await fiber(PAYER, "get_payment", [{ payment_hash: cancelled.paymentHash }]);
+}
 const afterCancel = await payerLocal();
 console.log("payer channels after cancel:", JSON.stringify(afterCancel));
 

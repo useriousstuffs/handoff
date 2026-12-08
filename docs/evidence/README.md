@@ -14,6 +14,7 @@ not rewritten; a later change gets a new file.
 | [2026-12-05-meter-mode.md](2026-12-05-meter-mode.md) | Meter mode: three keysend ticks, `METER=PASS`, payer and merchant deltas; why a one-way channel was rejected |
 | [2026-12-05-seller-payout.md](2026-12-05-seller-payout.md) | Seller payout: invoice parsed and validated for the exact net, paid at release, `PAYOUT=PASS` |
 | [2026-12-07-cwbtc-udt-rail.md](2026-12-07-cwbtc-udt-rail.md) | The token (UDT) rail with testnet cWBTC: 20-token channel, hold settlement, refund, and the same flow through the product API |
+| [2026-12-08-real-e2e-rerun.md](2026-12-08-real-e2e-rerun.md) | All four real-mode scripts re-run after a node restart: escrow, refund, meter and payout pass; records the stale listing body and the forgotten-peer failure they exposed |
 | [real-testnet-check.json](real-testnet-check.json) | Machine-readable snapshot of a real testnet run |
 
 ## Product behaviour

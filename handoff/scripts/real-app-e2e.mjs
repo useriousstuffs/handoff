@@ -7,6 +7,7 @@
  *   npm run serve:real     # app on :3000 pointed at 8227/8237
  *   npm run e2e:real       # this script
  */
+import { ensurePeers } from "./lib/real-peers.mjs";
 const APP = process.env.APP_URL ?? "http://127.0.0.1:3000";
 const ESCROW = process.env.ESCROW_RPC ?? "http://127.0.0.1:8227";
 const PAYER = process.env.PAYER_RPC ?? "http://127.0.0.1:8237";
@@ -53,6 +54,7 @@ async function waitForOrder(orderId, status, attempts = 40) {
 
 const status = await http("/api/fiber/status");
 console.log("fiber status:", JSON.stringify(status));
+console.log("peers:", JSON.stringify(await ensurePeers({ escrowRpc: ESCROW, payerRpc: PAYER })));
 if (status.demoMode) {
   throw new Error("App is running with DEMO_MODE=true; start it with npm run serve:real");
 }
@@ -90,7 +92,8 @@ const handoff = await http("/api/handoffs", {
   body: JSON.stringify({
     title: `Real E2E relay tester ${stamp}`,
     description: "Created by scripts/real-app-e2e.mjs to prove the app settles on Fiber testnet.",
-    price: "0.5",
+    mode: "SALE",
+    salePrice: "0.5",
     meetupStart: start.toISOString(),
     meetupEnd: end.toISOString(),
     location: "Berlin · Hermannplatz",

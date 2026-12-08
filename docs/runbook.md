@@ -50,6 +50,12 @@ curl.exe -s -X POST http://127.0.0.1:8227 -H "Content-Type: application/json" -d
    cannot send RUSD (contract error 26), so no RUSD channel can be funded —
    `evidence/2026-12-04-rusd-blocked.md`.
 8. Verify `list_channels` shows `ChannelReady` and the expected local/remote balances.
+   A restarted node does **not** remember its direct peer: `list_peers` must show the other
+   node, or a payment fails with `max outbound liquidity 0` (`INSUFFICIENT_LIQUIDITY`) even
+   though the channel holds funds. The e2e scripts reconnect both directions themselves
+   (`scripts/lib/real-peers.mjs`; override with `ESCROW_P2P` / `PAYER_P2P`), and the same
+   `connect_peer` call fixes it by hand — `{ pubkey, address: "/ip4/127.0.0.1/tcp/8238",
+   save: true }` on the escrow node and the mirror on the payer.
 9. Set `.env.local` URLs/tokens; `DEMO_MODE=false` (or keep a demo payer node).
 10. Run the verification checklist in `fiber-reference.md` §9. Save evidence in `docs/evidence/`.
 

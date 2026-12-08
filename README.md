@@ -437,7 +437,9 @@ npm run e2e:real:cancel # create, pay, HELD, refund    (spends and returns 0.5 C
 ```
 
 Both scripts assert against the node (`Paid`/`Success`, `Cancelled`/`Failed`) and print a JSON
-summary.
+summary. All four real-mode scripts reconnect the two nodes first, because a restarted FNN node
+forgets its direct peer and a payment over that channel then fails with
+`INSUFFICIENT_LIQUIDITY`; override the peer addresses with `ESCROW_P2P` / `PAYER_P2P`.
 
 **Routes:** `/` discovery, `/rent` rental entry point, `/sell` seller desk, `/h/:id` checkout, `/matrix` state matrix,
 `/api/health` rail health, `/api/fiber/status` node version, asset and channels.
