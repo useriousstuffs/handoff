@@ -81,9 +81,11 @@ This handoff is already reserved
 Listing: Not available
 ```
 
-Screenshots: [`error-rail-offline.png`](../screenshots/error-rail-offline.png),
-[`error-listing-conflict.png`](../screenshots/error-listing-conflict.png),
-[`error-service-offline.png`](../screenshots/error-service-offline.png).
+Screenshots: [`error-rail-offline.png`](../screenshots/error-rail-offline.png) and
+[`error-listing-conflict.png`](../screenshots/error-listing-conflict.png). The third state
+(app unreachable) has no distinct capture: the image once saved as `error-service-offline.png`
+was byte-identical to the conflict one, so it was deleted rather than left as false evidence.
+That state is covered by the unit tests, not by a screenshot.
 
 ## Note
 

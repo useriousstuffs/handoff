@@ -2,6 +2,11 @@
 
 **Escrow and metered rental for in-person trades. Inspect first. Pay safe.**
 
+▶ **[Watch the 3-minute demo](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing)**
+— narrated, end-to-end on the real product: a listing is created on camera, locked, released,
+paid out to the seller, then metered by the unit.
+[Scenes and how it was recorded](docs/demo/README.md).
+
 Handoff lets two strangers exchange a physical item — or rent one by the unit — without
 prepaying and without trusting each other. The buyer's funds sit in a Fiber **hold invoice**
 and are released by the buyer after an in-person inspection, or returned by cancelling it.
@@ -14,8 +19,6 @@ payments, so nothing is locked up front and the seller is paid only for what ran
   ticks moved exactly the amount paid (2.46 CKB in the latest run). The RUSD stablecoin rail
   is implemented but deferred while the Stable++ faucet is broken (see
   [the RUSD note](docs/evidence/2026-12-04-rusd-blocked.md)).
-- **Demo video:** [3-minute narrated walkthrough](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing)
-  · [scene list and how it was recorded](docs/demo/README.md)
 - **Network:** CKB testnet (Pudge) · Fiber Network Node v0.10.1
 - **Stack:** Next.js 16 · TypeScript · Tailwind 4 · JSON document store · no backend services
 - **Docs:** [project description](#project-description) · [API reference](docs/api.md) ·
@@ -201,28 +204,8 @@ the caveat that today's payer is operated by the platform.
 
 ## Screenshots
 
-Screenshots are captured from the local build at 1440 px and 390 px. There is no hosted instance,
-so these are the only published views.
-
-| Screen | Desktop | Mobile |
-|---|---|---|
-| Landing | [landing-desktop](docs/screenshots/landing-desktop.png) | [landing-mobile](docs/screenshots/landing-mobile.png) |
-| Rent it (`/rent`) | [rent-desktop](docs/screenshots/rent-desktop.png) | [rent-mobile](docs/screenshots/rent-mobile.png) |
-| Seller desk | [seller-desk-desktop](docs/screenshots/seller-desk-desktop.png) | [seller-desk-mobile](docs/screenshots/seller-desk-mobile.png) |
-| Listing mode selector | [seller-mode](docs/screenshots/seller-mode.png) | — |
-| Checkout | [funds-secured-desktop](docs/screenshots/funds-secured-desktop.png) | [checkout-mobile](docs/screenshots/checkout-mobile.png) |
-| Funds secured | — | [funds-secured-mobile](docs/screenshots/funds-secured-mobile.png) |
-| Seller payout (seller copy) | [payout-panel](docs/screenshots/payout-panel.png) | — |
-| Meter running | [meter-running](docs/screenshots/meter-running.png) | — |
-| Meter stopped | [meter-stopped](docs/screenshots/meter-stopped.png) | — |
-| Released | — | [released-mobile](docs/screenshots/released-mobile.png) |
-| Refunded | — | [refunded-mobile](docs/screenshots/refunded-mobile.png) |
-| State matrix | [state-matrix-desktop](docs/screenshots/state-matrix-desktop.png) | — |
-
-All screenshots show `DEMO_ASSET=CKB`, so amounts read in CKB. Sold/cancelled states were
-captured in mock mode; the meter shots come from the real FNN testnet rail.
-
-![Landing page](docs/screenshots/landing-desktop.png)
+**[Screenshots gallery](docs/screenshots/README.md)** — every screen at desktop and mobile width,
+captured from the real build, with the states the demo does not have time to show.
 
 ---
 
@@ -717,7 +700,7 @@ repository/
 │   ├── deployment.md          hosting requirements
 │   ├── 01-PRODUCT.md … 10-VALIDATION.md   project log: product, plan, ADRs, runbook
 │   ├── evidence/              verified claims, payment hashes, audits
-│   └── screenshots/           UI screenshots used above
+│   └── screenshots/           screenshot gallery + PNGs
 ├── tools/
 │   └── check-links.mjs        internal Markdown link checker
 └── handoff/                   application (Next.js)
@@ -736,6 +719,7 @@ repository/
 | Document | Contents |
 |---|---|
 | [Demo video](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing) | 3-minute narrated walkthrough (hosted; scenes in [docs/demo](docs/demo/README.md)) |
+| [docs/screenshots/README.md](docs/screenshots/README.md) | Screenshot gallery: every screen at desktop and mobile width |
 | [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md) | Authoritative plan: cited protocol facts, phases, gates, validation matrix |
 | [docs/README.md](docs/README.md) | Index of all documentation |
 | [docs/api.md](docs/api.md) | HTTP API reference: every route, schema, error code, session rules |
@@ -752,8 +736,8 @@ repository/
 
 ## Known Gaps
 
-- The app runs locally; the hosted demo (`handoff-3.vercel.app`) uses the in-process demo rail, not
-  a public Fiber node.
+- The hosted demo (`handoff-3.vercel.app`) runs the in-process demo rail, not a public Fiber node;
+  real Fiber mode runs locally against two testnet nodes.
 - The demo video is hosted on Google Drive, not committed (16 MB): [3-minute
   walkthrough](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing).
 - RUSD cannot be demonstrated until the Stable++ faucet is fixed.

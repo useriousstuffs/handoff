@@ -13,6 +13,7 @@ The documentation is split into two layers:
 | If you want to… | Read |
 |---|---|
 | Watch the demo | [3-minute walkthrough](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing) · [scenes and recording notes](demo/README.md) |
+| See the UI without running it | [screenshot gallery](screenshots/README.md) |
 | Understand the plan that the code follows | [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) |
 | Understand the project quickly | [../README.md](../README.md) |
 | Call the HTTP API or check a route contract | [api.md](api.md) |
