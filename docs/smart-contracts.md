@@ -65,7 +65,7 @@ Read from the running nodes on 2026-12-05.
 
 The payer was re-provisioned on 2026-12-05 after its key password was lost, so only the 100 CKB
 channel is usable for payments. The two legacy channels stay `ChannelReady` but their counterparty
-cannot sign. See `08-RUNBOOK.md` §G for the provisioning rule.
+cannot sign. See `runbook.md` §G for the provisioning rule.
 
 These are public testnet identifiers. The corresponding private keys live only in the local
 `data/ckb/key` files and are gitignored.
@@ -84,9 +84,9 @@ These are public testnet identifiers. The corresponding private keys live only i
 | `list_channels` | Balances and channel state shown by `/api/fiber/status` |
 | `connect_peer`, `open_channel` | Used by the runbook scripts, not by the app |
 
-Full schemas and units: [04-FIBER.md](04-FIBER.md). Verified protocol behaviour (including the
+Full schemas and units: [fiber-reference.md](fiber-reference.md). Verified protocol behaviour (including the
 fact that `cancel_invoice` works after `Received` although a stale source comment says otherwise):
-[evidence/2026-12-04-code-review.md](evidence/2026-12-04-code-review.md).
+[evidence/2026-12-04-real-testnet.md](evidence/2026-12-04-real-testnet.md).
 
 ## Verified flows
 

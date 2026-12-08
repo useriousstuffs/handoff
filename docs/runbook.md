@@ -1,4 +1,4 @@
-# 08 — Runbook
+# Runbook
 
 ## Prerequisites
 
@@ -51,7 +51,7 @@ curl.exe -s -X POST http://127.0.0.1:8227 -H "Content-Type: application/json" -d
    `evidence/2026-12-04-rusd-blocked.md`.
 8. Verify `list_channels` shows `ChannelReady` and the expected local/remote balances.
 9. Set `.env.local` URLs/tokens; `DEMO_MODE=false` (or keep a demo payer node).
-10. Run the verification checklist in `04-FIBER.md` §9. Save evidence in `docs/evidence/`.
+10. Run the verification checklist in `fiber-reference.md` §9. Save evidence in `docs/evidence/`.
 
 ---
 

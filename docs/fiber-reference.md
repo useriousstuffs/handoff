@@ -1,7 +1,8 @@
-# 04 — Fiber Integration Reference (v0.10.1)
+# Fiber integration reference (v0.10.1)
 
 > Everything here is verified against **Fiber v0.10.1 source** or official docs.
-> If a line says **UNKNOWN**, it is not verified — do not code it. Resolve it in `07-OPEN-QUESTIONS.md`.
+> If a line says **UNKNOWN**, it is not verified — do not code it. Verify it on testnet first
+> and record the result in `evidence/`.
 
 ---
 

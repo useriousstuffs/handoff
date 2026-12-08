@@ -120,7 +120,7 @@ absent.
   (`lib/fiber/chain.ts`): mainnet → `Fibb`, testnet → `Fibt`, unknown → `Fibd`.
 - `amount` is a u128 hex string in base units (8 decimals for CKB and RUSD), `expiry` is seconds,
   `final_expiry_delta` is milliseconds (FNN 0.10.1 accepts 9,600,000 ms – 14 days).
-- Verified against `fiber-json-types` v0.10.1; details in [04-FIBER.md](04-FIBER.md).
+- Verified against `fiber-json-types` v0.10.1; details in [fiber-reference.md](fiber-reference.md).
 
 ## Dependencies and boundaries
 

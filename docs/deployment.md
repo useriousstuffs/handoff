@@ -127,7 +127,7 @@ it as the design already does.
 ## Fiber node setup
 
 The node side (install, keys, faucet, channel open, troubleshooting) is documented in
-[08-RUNBOOK.md](08-RUNBOOK.md). For a public deployment:
+[runbook.md](runbook.md). For a public deployment:
 
 1. Run the merchant node on a host with a public IP and a real `announced_addrs`.
 2. Fund it from the CKB faucet and open a **public** channel with the payer node (public channels

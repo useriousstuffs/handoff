@@ -1,21 +1,8 @@
-# 06 — Decisions (ADR Log)
+# Decisions (ADR log)
 
-> Format: **ID · date · status · decision · context · consequences · source.**
-> Status: `proposed` | `accepted` | `superseded`.
-> If a decision changes, add a new ADR; do not rewrite history.
-
----
-
-## ADR-001 — Build Handoff, not ShowUp (for now)
-
-- **Date:** 2026-12-03
-- **Status:** accepted
-- **Decision:** The MVP is **Handoff** — escrow for crypto-native P2P resale (physical goods, meetup handoff).
-- **Context:** ShowUp (booking deposits for salons) has a strong mechanic but the payer is a normal consumer without a stablecoin wallet. An on-ramp is a regulated, capital-intensive business we cannot ship in 15 days. Handoff's payer and payee already hold stablecoins.
-- **Consequences:** Smaller beachhead, but no on-ramp dependency, higher transaction values, easier evidence, and a more visceral demo.
-- **Revisit:** If a local on-ramp partner appears, ShowUp becomes a strong expansion.
-
----
+> One decision per entry: date, status, decision, context, consequences. IDs are stable and
+> cited from the code and the docs; entries that no longer apply were removed rather than
+> renumbered.
 
 ## ADR-002 — Stack: Next.js + TypeScript + Tailwind
 
@@ -57,21 +44,6 @@
 
 ---
 
-## ADR-006 — RUSD pricing; `Fibt` is the testnet currency
-
-> **Superseded for the demo rail by ADR-015.** The product still supports RUSD
-> (`DEMO_ASSET=RUSD` + `RUSD_TYPE_SCRIPT`), but every shipped deployment and every
-> screenshot runs `DEMO_ASSET=CKB`, and the Stable++ faucet cannot fund an RUSD channel.
-> Read the rest of this ADR as the original product thesis, not as the current config.
-
-- **Date:** 2026-12-03
-- **Status:** accepted
-- **Decision:** Price items in RUSD. Invoices use `currency: "Fibt"` **plus** the exact RUSD `udt_type_script`.
-- **Context:** `Currency` identifies the network, not the asset; RUSD is a UDT. Verified in `fiber-json-types/invoice.rs`.
-- **Consequences:** The RUSD script must be copied from the v0.10.1 testnet config — never guessed. Fallback: CKB (`Fibt` without UDT) if RUSD is blocked.
-
----
-
 ## ADR-007 — Hold invoice with sha256 and a 24–48h final expiry
 
 - **Date:** 2026-12-03
@@ -102,31 +74,10 @@
 
 ---
 
-## ADR-010 — Submit on 17 Dec
-
-- **Date:** 2026-12-03
-- **Status:** accepted
-- **Decision:** Documentation and the demo are finished ahead of the delivery date.
-- **Context:** No extensions; the last day is buffer, not build time.
-- **Consequences:** Video and docs must be done by 16 Dec.
-
----
-
-## ADR-011 — HELD means invoice Received + payment Inflight or Success
-
-- **Date:** 2026-12-03
-- **Status:** superseded by ADR-012 (real FNN has no sender session on the merchant node)
-- **Decision:** The `HELD` transition requires `invoiceStatus = Received` and `paymentStatus ∈ {Inflight, Success}`.
-- **Context:** The mock E2E exposed a wrong assumption: on a Fiber hold invoice the payer's payment stays `Inflight` while the receiver's invoice is `Received` (the decision window). `Success` only arrives after `settle_invoice`. Requiring `Success` would leave every hold stuck in `AWAITING_PAYMENT`.
-- **Consequences:** The UI shows payment `Inflight` while funds are secured. `get_payment` is still polled so a failure/expiry is visible. The docs and tests were updated.
-- **Source:** `docs/build/hold-invoice`; mock E2E in `docs/evidence/2026-12-03-mock-e2e.md`.
-
----
-
 ## ADR-012 — `HELD` is driven by the invoice, not the sender's payment status
 
 - **Date:** 2026-12-04
-- **Status:** accepted (supersedes ADR-011)
+- **Status:** accepted
 - **Decision:** `invoiceStatus = Received` alone moves an order to `HELD`. The sender-side
   payment status is display-only and is read from the payer node when `DEMO_PAYER` is on.
 - **Context:** On real FNN the merchant node has no sender payment session for an incoming
@@ -143,10 +94,11 @@
 
 - **Date:** 2026-12-04
 - **Status:** accepted
-- **Decision:** `DEMO_MODE` selects mock vs real Fiber backend; `DEMO_PAYER` (default true)
-  enables the in-app payer button independently.
-- **Context:** `DEMO_MODE=false` used to disable paying, which made it impossible to demo a
-  real testnet payment from the product UI.
+- **Decision:** `DEMO_PAYER` (default true) enabling the in-app payer button is independent of
+  how the rail is configured. The rail is chosen by `FIBER_RPC_URL` (`demo` or a URL); `DEMO_MODE`
+  only labels the deployment as a demo in `/api/health` and `/api/fiber/status`.
+- **Context:** tying the pay button to a "demo mode" flag made it impossible to demo a real
+  testnet payment from the product UI.
 - **Consequences:** `GET /api/fiber/status` exposes `demoMode`, `demoPayer` and `asset`.
   Set `DEMO_PAYER=false` for a public deployment where buyers pay from their own wallet.
 
@@ -237,7 +189,6 @@
   - The channel stays open between sessions and is reused; closing is a separate action.
   - Metering requires the platform payer node to have outbound liquidity, which is the
     same constraint the escrow rail already has.
-  - Docs corrected in `04-FIBER.md` and `evidence/2026-12-05-meter-mode.md`.
+  - Docs corrected in `fiber-reference.md` and `evidence/2026-12-05-meter-mode.md`.
 
 ---
-

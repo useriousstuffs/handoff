@@ -55,7 +55,7 @@ export function getAssetConfig(): AssetConfig {
     rail: env.demoAsset,
     symbol: env.assetSymbol,
     // Every asset this build handles has 8 decimals: CKB (shannons, 1 CKB =
-    // 100,000,000) and the cWBTC test token both use 8. Verified in docs/04-FIBER.md §2.
+    // 100,000,000) and the cWBTC test token both use 8. Verified in docs/fiber-reference.md §2.
     decimals: 8,
     udtTypeScript: env.demoAsset === "UDT" ? env.udtTypeScript : null,
   };

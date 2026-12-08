@@ -24,7 +24,6 @@ captured in mock mode; the meter shots come from the real FNN testnet rail.
 | State matrix | [state-matrix-desktop](state-matrix-desktop.png) | — |
 | Error: listing conflict | [error-listing-conflict](error-listing-conflict.png) | — |
 | Error: rail offline | [error-rail-offline](error-rail-offline.png) | — |
-| Encoding fix (seller desk) | [encoding-seller](encoding-seller.png) | — |
 
 ## Key screens
 

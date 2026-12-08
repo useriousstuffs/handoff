@@ -72,7 +72,7 @@ The defaults are correct for the mock rail. Every variable is documented in the
 ## 4. Real testnet mode
 
 Node installation, faucet claims, channel opening and the exact commands are in the
-[runbook](08-RUNBOOK.md). Summary:
+[runbook](runbook.md). Summary:
 
 ```powershell
 # escrow node: RPC 8227 / P2P 8228 · payer node: RPC 8237 / P2P 8238
@@ -100,7 +100,7 @@ curl -s -X POST http://127.0.0.1:8227 -H 'content-type: application/json' \
 | `EADDRINUSE 127.0.0.1:18227` | The mock is already running (or `npm run verify` is). Stop one. |
 | UI shows "payment rail unavailable" | `npm run mock:fiber` is not running, or `FIBER_RPC_URL` points at a dead node. |
 | `403 The demo payer is disabled` | `DEMO_PAYER=false`; either enable it or pay the invoice from a wallet. |
-| `409 Not enough liquidity` | Real mode: the payer's outbound channel balance is too small, or the route cannot be built. Check `list_channels` and the [runbook](08-RUNBOOK.md). |
+| `409 Not enough liquidity` | Real mode: the payer's outbound channel balance is too small, or the route cannot be built. Check `list_channels` and the [runbook](runbook.md). |
 | `409 This payment request is still payable` | Expiry refused to mark an order `EXPIRED` because the invoice could still be paid — refresh the order instead. |
 | Second `next dev` refuses to start | Next 16 allows one dev server per project directory; stop the other one or use `next start` on another port. |
 | Env changes have no effect | `.env.local` must live in `handoff/`; restart the dev server after editing. |

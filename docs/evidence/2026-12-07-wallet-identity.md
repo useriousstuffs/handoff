@@ -1,11 +1,10 @@
-# Evidence — 2026-12-07 — Wallet identity (plan W0)
+# Evidence — 2026-12-07 — Wallet identity
 
-Scope, as written in `IMPLEMENTATION-PLAN.md` §6: "CCC React connector, JoyID sign-in, buyer
-address stored on the order and shown in the receipt. Connect/disconnect works; address format
-validated; no payment claim."
+Scope: "CCC React connector, JoyID sign-in, buyer address stored on the order and shown in the
+receipt. Connect/disconnect works; address format validated; no payment claim."
 
 That is exactly what shipped. **Payments are unchanged**: the buyer still pays with the configured
-platform payer / demo wallet. W1–W3 (browser Fiber node, `/wss/` peer, externally funded channel)
+platform payer / demo wallet. Browser-funded payments (a browser Fiber node, a `/wss/` peer and an externally funded channel)
 remain blocked on a public merchant node, so no payment claim is made here.
 
 ## What changed

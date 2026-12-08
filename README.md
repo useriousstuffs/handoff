@@ -5,7 +5,7 @@
 ▶ **[Watch the 3-minute demo](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing)**
 — narrated, end-to-end on the real product: a listing is created on camera, locked, released,
 paid out to the seller, then metered by the unit.
-[Scenes and how it was recorded](docs/demo/README.md).
+[What it shows](docs/demo/README.md).
 
 Handoff lets two strangers exchange a physical item — or rent one by the unit — without
 prepaying and without trusting each other. The buyer's funds sit in a Fiber **hold invoice**
@@ -285,7 +285,7 @@ AWAITING_PAYMENT -- invoice Received --> HELD -- settle --> RELEASED
 `HELD` follows the merchant's invoice state, not the sender's payment status: on FNN the merchant
 node has no sender session for an incoming hold. Expiry is only applied when the node confirms the
 invoice can no longer be paid; if it raced into `Received`, the order becomes `HELD` instead. See
-[docs/evidence/2026-12-04-code-review.md](docs/evidence/2026-12-04-code-review.md).
+[docs/api.md](docs/api.md) for the expiry contract.
 
 The hold-invoice preimage is the release secret. It is stored with the order, used by
 `settle_invoice`, and removed from every HTTP response by `handoff/lib/domain/order-view.ts`; a unit
@@ -402,7 +402,7 @@ Fiber errors are mapped to explicit API codes (`INSUFFICIENT_LIQUIDITY`, `INVOIC
 `handoff/lib/http/errors.ts`, so the UI can offer a recovery action instead of a dead end.
 
 Further detail: [docs/architecture.md](docs/architecture.md) · RPC schemas and units:
-[docs/04-FIBER.md](docs/04-FIBER.md) · decision log: [docs/06-DECISIONS.md](docs/06-DECISIONS.md).
+[docs/fiber-reference.md](docs/fiber-reference.md) · decision log: [docs/decisions.md](docs/decisions.md).
 
 ---
 
@@ -441,7 +441,7 @@ npm run start     # serve the build on :3000
 ### Real testnet mode
 
 Node setup, faucet claims and channel opening are documented in
-[docs/08-RUNBOOK.md](docs/08-RUNBOOK.md). With two funded nodes running (escrow RPC 8227, payer RPC
+[docs/runbook.md](docs/runbook.md). With two funded nodes running (escrow RPC 8227, payer RPC
 8237):
 
 ```powershell
@@ -522,7 +522,7 @@ Public testnet artefacts (read from the running nodes, 2026-12-05):
 
 The payer node was re-provisioned on 2026-12-05 after its key password was lost; the two legacy
 channels above are still `ChannelReady` but unusable. The active rail is the 100 CKB channel
-`0x4f32ebb8…`. See [`docs/08-RUNBOOK.md`](docs/08-RUNBOOK.md) §G for the key-provisioning rule.
+`0x4f32ebb8…`. See [`docs/runbook.md`](docs/runbook.md) §G for the key-provisioning rule.
 
 RPC methods used by the app: `node_info`, `new_invoice`, `get_invoice`, `settle_invoice`,
 `cancel_invoice`, `list_channels`, `get_payment`, and `send_payment` in two modes — with an
@@ -575,9 +575,8 @@ keyboard focus      22 tab stops, 0 without a visible ring
 tap targets         0 controls under 24 x 24 px
 ```
 
-References: [final end-to-end](docs/evidence/2026-12-04-final-e2e.md),
-[responsive audit](docs/evidence/2026-12-04-responsive-audit.md),
-[design and contrast pass](docs/evidence/2026-12-04-studio-redesign.md).
+References: [final end-to-end](docs/evidence/2026-12-04-final-e2e.md) and the
+[screenshot gallery](docs/screenshots/README.md) for every screen at both widths.
 
 Known limitations:
 
@@ -586,7 +585,7 @@ Known limitations:
 - Multi-hop routing, RUSD and wallet connection cannot be tested end-to-end yet.
 - One settlement asset per deployment: a listing priced in another asset is refused at order time.
   Letting the buyer pay with whatever they hold needs seller-side liquidity in that asset, or a swap
-  counterparty — see ADR-016 in [docs/06-DECISIONS.md](docs/06-DECISIONS.md).
+  counterparty — see ADR-016 in [docs/decisions.md](docs/decisions.md).
 
 ---
 
@@ -641,7 +640,7 @@ After deployment, check `GET /api/health` and `GET /api/fiber/status`, then run 
 confirm the invoice moves from `Open` to `Received` to `Paid` on the node.
 
 Full notes: [docs/deployment.md](docs/deployment.md). Node setup:
-[docs/08-RUNBOOK.md](docs/08-RUNBOOK.md).
+[docs/runbook.md](docs/runbook.md).
 
 ---
 
@@ -655,7 +654,7 @@ None of the following is implemented:
 3. Browser-funded payments. Wallet **identity** already ships (CCC connect, address on the order);
    paying from that wallet is an infrastructure phase, not a UI toggle: it needs a browser Fiber
    node, a `/wss/` peer, funded channel liquidity and an announced merchant node.
-   See [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md) §6 (W0-W3).
+   See [docs/decisions.md](docs/decisions.md) and the roadmap notes below.
 4. Move the seller payout to a separate wallet per seller (today the escrow node pays the
    seller's invoice from its own balance, which is correct but couples payout liquidity to one
    node).
@@ -676,8 +675,7 @@ None of the following is implemented:
 The project follows a documentation-first workflow: changes start from a written acceptance
 criterion in [docs/](docs), Fiber calls stay inside `handoff/lib/fiber`, and every change must pass
 `npm run check` and `npm run build`. Decisions are recorded in
-[docs/06-DECISIONS.md](docs/06-DECISIONS.md); open questions live in
-[docs/07-OPEN-QUESTIONS.md](docs/07-OPEN-QUESTIONS.md).
+[docs/decisions.md](docs/decisions.md).
 
 ## License
 
@@ -693,25 +691,28 @@ repository/
 ├── README.md                  project overview (this file)
 ├── docs/
 │   ├── README.md              documentation index
-│   ├── api.md                   HTTP API reference (routes, schemas, errors)
+│   ├── api.md                 HTTP API reference (routes, schemas, errors)
 │   ├── architecture.md        components, data flow, Fiber interaction
-│   ├── getting-started.md     setup and troubleshooting
-│   ├── smart-contracts.md     network, contracts, addresses, wallets
+│   ├── decisions.md           ADR log
 │   ├── deployment.md          hosting requirements
-│   ├── 01-PRODUCT.md … 10-VALIDATION.md   project log: product, plan, ADRs, runbook
-│   ├── evidence/              verified claims, payment hashes, audits
-│   └── screenshots/           screenshot gallery + PNGs
+│   ├── demo/                  what the video shows
+│   ├── evidence/              verified claims, payment hashes, run output
+│   ├── fiber-reference.md     verified FNN v0.10.1 RPC reference
+│   ├── getting-started.md     setup and troubleshooting
+│   ├── runbook.md             node setup, mock mode, troubleshooting
+│   ├── screenshots/           screenshot gallery + PNGs
+│   └── smart-contracts.md     network, contracts, addresses, wallets
 ├── tools/
-│   └── check-links.mjs        internal Markdown link checker
+│   ├── check-links.mjs        internal Markdown link checker
+│   └── check-encoding.mjs     mojibake guard for source and docs
 └── handoff/                   application (Next.js)
     ├── app/                   routes, API handlers, layout
-    ├── components/            shell and providers
+    ├── components/            shell and wallet provider
     ├── design/                product UI (pages, components, domain, seed data)
     ├── lib/                   env, Fiber adapter, domain, db, http, utils
     ├── scripts/               mock node, seed, end-to-end scripts, real-mode launcher
     ├── public/                product images and attribution
-    ├── tests/                 Vitest suites
-    └── README.md              application notes (design import, real mode)
+    └── tests/                 Vitest suites
 ```
 
 ## Documentation
@@ -720,18 +721,15 @@ repository/
 |---|---|
 | [Demo video](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing) | 3-minute narrated walkthrough (hosted; scenes in [docs/demo](docs/demo/README.md)) |
 | [docs/screenshots/README.md](docs/screenshots/README.md) | Screenshot gallery: every screen at desktop and mobile width |
-| [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md) | Authoritative plan: cited protocol facts, phases, gates, validation matrix |
 | [docs/README.md](docs/README.md) | Index of all documentation |
 | [docs/api.md](docs/api.md) | HTTP API reference: every route, schema, error code, session rules |
 | [docs/architecture.md](docs/architecture.md) | Components, data flow, Fiber interaction, constraints |
 | [docs/getting-started.md](docs/getting-started.md) | Local setup, environment, mock and real mode, troubleshooting |
 | [docs/smart-contracts.md](docs/smart-contracts.md) | Network, contracts, addresses, wallet requirements |
 | [docs/deployment.md](docs/deployment.md) | Build, hosting, production configuration |
-| [docs/04-FIBER.md](docs/04-FIBER.md) | Verified v0.10.1 RPC schemas, units, hold-invoice lifecycle |
-| [docs/06-DECISIONS.md](docs/06-DECISIONS.md) | Decision log |
-| [docs/07-OPEN-QUESTIONS.md](docs/07-OPEN-QUESTIONS.md) | Unknowns and their resolution |
-| [docs/08-RUNBOOK.md](docs/08-RUNBOOK.md) | Node setup, mock mode, troubleshooting |
-| [docs/09-DEMO-WALKTHROUGH.md](docs/09-DEMO-WALKTHROUGH.md) | Demo walkthrough script |
+| [docs/fiber-reference.md](docs/fiber-reference.md) | Verified v0.10.1 RPC schemas, units, hold-invoice lifecycle |
+| [docs/decisions.md](docs/decisions.md) | Decision log |
+| [docs/runbook.md](docs/runbook.md) | Node setup, mock mode, troubleshooting |
 | [docs/evidence/](docs/evidence) | Evidence for every technical claim |
 
 ## Known Gaps

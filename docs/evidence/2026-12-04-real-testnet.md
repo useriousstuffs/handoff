@@ -76,6 +76,5 @@ announced address on a VPS is the next thing to try for public routing.
 
 ## Reproduce
 
-The smoke script used for this proof is
-`C:\Users\HP\Documents\handoff-design-import\real-testnet-flow.mjs` (not committed; it
-expects the two RPC endpoints and a ready channel).
+The proof used a local smoke script (not committed) that talks to the two RPC endpoints
+over a ready channel. `npm run e2e:real` exercises the same path through the product API.
