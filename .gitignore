@@ -12,3 +12,4 @@ Thumbs.db
 
 .git-commit-msg.txt
 demo-video/
+tools/demo-narration/*.wav

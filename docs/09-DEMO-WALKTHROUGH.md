@@ -135,3 +135,18 @@ Two things the script does because the local pair needs them:
 Output lands in `demo-video/`: a ~50 s webm covering landing → lock → pay → release → cWBTC escrow →
 meter ticks → wallet dialog, with a matching SRT.
 
+### The 3-minute narrated cut
+
+The submission video is built from six separately recorded scenes so one slow payment only costs a
+take, not the whole video:
+
+```bash
+# narration text -> WAV (Windows SAPI here; use your own voice or any TTS)
+node tools/record-scenes.mjs        # demo-video/scenes/scene1..6.webm
+node tools/build-demo-video.mjs     # muxes audio per scene, concatenates -> handoff-demo-3min.mp4
+```
+
+`tools/demo-narration/scene*.txt` holds the script; the SRT produced by the build step is the same
+text with timings, so a human voiceover can replace the synthetic track with one ffmpeg command (see
+[`demo/README.md`](demo/README.md)).
+

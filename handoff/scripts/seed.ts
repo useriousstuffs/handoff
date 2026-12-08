@@ -81,10 +81,10 @@ const items = [
 // "2-6 uploaded photos" rule the API enforces for new listings.
 const STUDIO_DIR = path.resolve(process.cwd(), "public/src/assets/images");
 const PHOTO_SETS: Array<[string, string]> = [
-  ["hardware_wallet_studio_1796314011478.jpg", "titanium_smartphone_studio_1796314012084.jpg"],
-  ["gpu_founders_studio_1796314011144.jpg", "hardware_wallet_studio_1796314011478.jpg"],
-  ["rangefinder_camera_studio_1796314011823.jpg", "titanium_smartphone_studio_1796314012084.jpg"],
-  ["titanium_smartphone_studio_1796314012084.jpg", "hardware_wallet_studio_1796314011478.jpg"],
+  ["hardware_wallet_studio_1796314011478.jpg", "hardware_wallet_studio_1796314011478_detail.jpg"],
+  ["gpu_founders_studio_1796314011144.jpg", "gpu_founders_studio_1796314011144_detail.jpg"],
+  ["rangefinder_camera_studio_1796314011823.jpg", "rangefinder_camera_studio_1796314011823_detail.jpg"],
+  ["titanium_smartphone_studio_1796314012084.jpg", "titanium_smartphone_studio_1796314012084_detail.jpg"],
 ];
 
 async function uploadPair(names: [string, string]): Promise<string[]> {

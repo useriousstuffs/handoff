@@ -15,9 +15,13 @@ import { meetupWindowUtc } from "@/lib/utils/time";
 
 const PHOTOS = {
   wallet: "/src/assets/images/hardware_wallet_studio_1796314011478.jpg",
+  walletDetail: "/src/assets/images/hardware_wallet_studio_1796314011478_detail.jpg",
   gpu: "/src/assets/images/gpu_founders_studio_1796314011144.jpg",
+  gpuDetail: "/src/assets/images/gpu_founders_studio_1796314011144_detail.jpg",
   camera: "/src/assets/images/rangefinder_camera_studio_1796314011823.jpg",
+  cameraDetail: "/src/assets/images/rangefinder_camera_studio_1796314011823_detail.jpg",
   phone: "/src/assets/images/titanium_smartphone_studio_1796314012084.jpg",
+  phoneDetail: "/src/assets/images/titanium_smartphone_studio_1796314012084_detail.jpg",
 } as const;
 
 // Prices are sized per rail. The UDT rail is demoed with cWBTC, whose faucet pays
@@ -57,7 +61,7 @@ const ITEMS: DemoListing[] = [
     description:
       "Factory-sealed Coldcard Q with tamper-evident bag intact. Bring your phone to verify serial and bag seal at the table before releasing the funds.",
     location: "Blue Bottle Coffee, Mint Plaza SF",
-    images: [PHOTOS.wallet, PHOTOS.phone],
+    images: [PHOTOS.wallet, PHOTOS.walletDetail],
     price: 0,
     day: 1,
     hour: 17,
@@ -68,7 +72,7 @@ const ITEMS: DemoListing[] = [
     description:
       "Original box, 12VHPWR adapter, receipt included. Happy to run a 5-minute FurMark or port check on my compact test bench during the meetup.",
     location: "Capital One Cafe, Union Square",
-    images: [PHOTOS.gpu, PHOTOS.wallet],
+    images: [PHOTOS.gpu, PHOTOS.gpuDetail],
     price: 1,
     day: 1,
     hour: 20,
@@ -79,7 +83,7 @@ const ITEMS: DemoListing[] = [
     description:
       "Clean rangefinder patch, zero sensor dust, shutter count under 4,200. Includes two batteries, charger, and leather half-case.",
     location: "Sightglass Coffee, SoMa",
-    images: [PHOTOS.camera, PHOTOS.phone],
+    images: [PHOTOS.camera, PHOTOS.cameraDetail],
     price: 2,
     day: 2,
     hour: 18,
@@ -90,7 +94,7 @@ const ITEMS: DemoListing[] = [
     description:
       "Battery health 100%, AppleCare+ eligible, clean IMEI. We can verify carrier unlock and Face ID together before release.",
     location: "Ferry Building South Arcade",
-    images: [PHOTOS.phone, PHOTOS.wallet],
+    images: [PHOTOS.phone, PHOTOS.phoneDetail],
     price: 3,
     day: 2,
     hour: 21,
