@@ -99,7 +99,7 @@ When something is unknown:
 - [x] **Vercel-ready demo rail** — `FIBER_RPC_URL=demo` runs the mock in process (no node, no second port), `/tmp` storage default, auto-seeded showcase listings with bundled photos; verified escrow + meter + browser flow with no mock server running: `evidence/2026-12-05-vercel-demo-rail.md`
 - [x] **Wallet identity (W0)** — CCC connector (JoyID, OKX, UniSat…), buyer address validated, stored on the order and shown on the receipt; payments still come from the platform payer: `evidence/2026-12-07-wallet-identity.md`
 - [x] Documentation and demo walkthrough written (`09-DEMO-WALKTHROUGH.md`, refreshed screenshots)
-- [ ] Demo walkthrough **recorded**
+- [x] Demo walkthrough **recorded** — [3-minute narrated video](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing) (hosted, not committed; scenes in `demo/README.md`)
 
 ---
 

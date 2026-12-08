@@ -103,50 +103,34 @@ Use the Fiber panel or a second window to show:
 What people call an "AI demo video" is three separable steps, and only the middle one is
 generative:
 
-1. **Screen capture — scripted, not generated.** `tools/record-demo.mjs` drives the real product
-   with Playwright at 1600×900, injects caption overlays, and writes one `handoff-demo.webm` plus
-   `captions.srt` and `beats.json`. Every frame shows the actual app and real testnet payments.
-2. **Narration — your voice or TTS.** Read `captions.srt`, or generate audio from it with a TTS
-   service (ElevenLabs, OpenAI TTS). An AI avatar reading a product demo usually looks worse than
-   real footage with a real voice; the SRT timings are the script either way.
-3. **Edit — trim, music, captions.** CapCut, Descript or ffmpeg. YouTube accepts `.webm` directly,
-   so no conversion is required for an unlisted upload.
+1. **Screen capture — scripted, not generated.** `tools/record-scenes.mjs` drives the real product
+   with Playwright, one file per scene. Every frame shows the actual app and real testnet payments.
+2. **Narration — your voice or TTS.** `tools/demo-narration/scene*.txt` holds the script; render it
+   with any TTS (this cut used Windows SAPI) or read it yourself.
+3. **Edit — trim, music, captions.** `tools/build-demo-video.mjs` muxes each scene, concatenates and
+   writes the SRT with timings.
 
-### Running the recorder
+The published cut is hosted, not committed: **[3-minute demo on Google
+Drive](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing)**.
+
+### Rebuilding it
 
 ```bash
 # once
-npm i -D playwright && npx playwright install chromium
+npm i -D playwright && npx playwright install chromium && npm i --no-save ffmpeg-static
 # both instances running against the real nodes, then:
-npm run seed            # CKB instance (DATA_DIR=./data)
-node tools/record-demo.mjs
+npm run seed                        # CKB instance (DATA_DIR=./data)
+node tools/record-scenes.mjs        # demo-video/scenes/scene1..6.webm
+node tools/build-demo-video.mjs     # muxes audio per scene -> handoff-demo-3min.mp4 + .srt
 ```
 
-Env: `CKB_BASE` (default `http://127.0.0.1:3000`), `UDT_BASE` (`:3001`), `OUT_DIR`
-(`./demo-video`), `PAYER_RPC` (`:8237`), `ESCROW_PUBKEY`.
+Env: `CKB_BASE` (`http://127.0.0.1:3000`), `UDT_BASE` (`:3001`), `OUT_DIR` (`./demo-video`),
+`PAYER_RPC` (`:8237`), `ESCROW_PUBKEY`, `PLAYWRIGHT_PKG`/`CHROME_PATH` if Playwright is not local.
 
-Two things the script does because the local pair needs them:
+Two things the recorder does because the local pair needs them:
 
 - it **reconnects the Fiber peer** before each payment — the local nodes drop idle sessions, and a
   payment sent over a stale session sits `Inflight` forever;
-- it **reloads the receipt after paying** — settlement is asynchronous, and the UI only reflects
-  `HELD` once the sync lands.
-
-Output lands in `demo-video/`: a ~50 s webm covering landing → lock → pay → release → cWBTC escrow →
-meter ticks → wallet dialog, with a matching SRT.
-
-### The 3-minute narrated cut
-
-The submission video is built from six separately recorded scenes so one slow payment only costs a
-take, not the whole video:
-
-```bash
-# narration text -> WAV (Windows SAPI here; use your own voice or any TTS)
-node tools/record-scenes.mjs        # demo-video/scenes/scene1..6.webm
-node tools/build-demo-video.mjs     # muxes audio per scene, concatenates -> handoff-demo-3min.mp4
-```
-
-`tools/demo-narration/scene*.txt` holds the script; the SRT produced by the build step is the same
-text with timings, so a human voiceover can replace the synthetic track with one ffmpeg command (see
-[`demo/README.md`](demo/README.md)).
+- it **syncs and reloads the receipt after paying** — settlement is asynchronous, and the UI only
+  reflects `HELD` once the sync lands.
 

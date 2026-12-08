@@ -13,7 +13,9 @@ payments, so nothing is locked up front and the seller is paid only for what ran
   through the product's own HTTP API: escrow settle/refund, and a meter whose three keysend
   ticks moved exactly the amount paid (2.46 CKB in the latest run). The RUSD stablecoin rail
   is implemented but deferred while the Stable++ faucet is broken (see
-  [the RUSD note](docs/evidence/2026-12-04-rusd-blocked.md)). There is no hosted deployment.
+  [the RUSD note](docs/evidence/2026-12-04-rusd-blocked.md)).
+- **Demo video:** [3-minute narrated walkthrough](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing)
+  · [scene list and how it was recorded](docs/demo/README.md)
 - **Network:** CKB testnet (Pudge) · Fiber Network Node v0.10.1
 - **Stack:** Next.js 16 · TypeScript · Tailwind 4 · JSON document store · no backend services
 - **Docs:** [project description](#project-description) · [API reference](docs/api.md) ·
@@ -48,18 +50,9 @@ built — is in [Project description](#project-description). This is the fast st
 | Browser-funded payments | Not implemented — payments still come from the platform testnet payer |
 | Hosted deployment | Live at https://handoff-3.vercel.app (demo rail + KV store) |
 
-**Run it locally (about two minutes, no funds needed)**
-
-```bash
-cd handoff
-npm install
-npm run mock:fiber    # terminal 1 — local Fiber JSON-RPC simulator
-npm run seed          # terminal 2 — four demo listings
-npm run dev           # terminal 2 — http://localhost:3000
-```
-
-Then use **Seller desk → create a listing → Preview as buyer → Lock → Pay with demo wallet →
-Funds secured → Release** (or **Cancel and refund**).
+**Run it locally (about two minutes, no funds needed)** — see
+[Getting Started](#getting-started): mock Fiber rail, seeded listings, `http://localhost:3000`.
+No database, Docker or wallet required.
 
 **Testnet evidence**
 
@@ -456,7 +449,7 @@ Pay with demo wallet → Funds secured → Release (or Cancel and refund).
 Checks:
 
 ```bash
-npm run check     # typecheck, lint, 77 unit tests
+npm run check     # typecheck, lint, 79 unit tests
 npm run verify    # mock end-to-end: release, cancel, expiry (starts its own mock on 18227)
 npm run build     # production build
 npm run start     # serve the build on :3000
@@ -688,10 +681,10 @@ None of the following is implemented:
    (docs: "multi-asset payments and swaps … when a channel path with sufficient liquidity exists"),
    and the documented atomic-swap pattern is two hold invoices sharing one payment hash. Handoff
    would need a counterparty that quotes and funds the other leg before the escrow window closes.
-5. Replace the JSON store with a database, add idempotency keys and an append-only event log.
-6. Add email or Telegram notifications for "funds secured" and "release due".
-7. Add seller reputation and a path for the "not as described after release" case.
-8. Add rate limits, RPC authentication in front of the app, tracing and CI.
+6. Replace the JSON store with a database, add idempotency keys and an append-only event log.
+7. Add email or Telegram notifications for "funds secured" and "release due".
+8. Add seller reputation and a path for the "not as described after release" case.
+9. Add rate limits, RPC authentication in front of the app, tracing and CI.
 
 ---
 
@@ -742,6 +735,7 @@ repository/
 
 | Document | Contents |
 |---|---|
+| [Demo video](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing) | 3-minute narrated walkthrough (hosted; scenes in [docs/demo](docs/demo/README.md)) |
 | [docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md) | Authoritative plan: cited protocol facts, phases, gates, validation matrix |
 | [docs/README.md](docs/README.md) | Index of all documentation |
 | [docs/api.md](docs/api.md) | HTTP API reference: every route, schema, error code, session rules |
@@ -758,9 +752,10 @@ repository/
 
 ## Known Gaps
 
-- No hosted deployment; the app must be run locally.
-- No demo recording is included in the repository; the walkthrough script is in
-  `docs/09-DEMO-WALKTHROUGH.md`.
+- The app runs locally; the hosted demo (`handoff-3.vercel.app`) uses the in-process demo rail, not
+  a public Fiber node.
+- The demo video is hosted on Google Drive, not committed (16 MB): [3-minute
+  walkthrough](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing).
 - RUSD cannot be demonstrated until the Stable++ faucet is fixed.
 - No license file yet.
 
