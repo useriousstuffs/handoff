@@ -357,7 +357,7 @@ flowchart LR
         STORE[("JSON store<br/>data/db.json")]
     end
 
-    subgraph Nodes["Fiber Network Node v0.10.1"]
+    subgraph Nodes["Fiber Network Node v0.10.1 (real mode)"]
         ESC["Merchant node<br/>RPC 8227"]
         PAY["Payer node<br/>RPC 8237"]
     end
@@ -371,7 +371,7 @@ flowchart LR
     API --> UPLOADS[("Uploads<br/>data/uploads")]
     FIB --> ESC
     FIB --> PAY
-    ESC <-->|"public channel, 300 CKB"| PAY
+    ESC <-->|"public channel"| PAY
     ESC --> CKB
     PAY --> CKB
 ```
