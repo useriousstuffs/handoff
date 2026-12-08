@@ -415,8 +415,9 @@ Pay with demo wallet → Funds secured → Release (or Cancel and refund).
 Checks:
 
 ```bash
-npm run check     # typecheck, lint, 88 unit tests
-npm run verify    # mock end-to-end: release, cancel, expiry (starts its own mock on 18227)
+npm run check     # typecheck, lint, 89 unit tests
+npm run verify    # mock end-to-end: release, cancel, expiry (starts its own mock on 18227,
+                  # so stop `npm run mock:fiber` first if it is still running)
 npm run build     # production build
 npm run start     # serve the build on :3000
 ```
@@ -452,9 +453,9 @@ optional; the defaults target the local mock rail.
 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
-| `FIBER_RPC_URL` | no | `http://127.0.0.1:8227` | Merchant/escrow FNN JSON-RPC endpoint, or `demo` for the in-process rail |
+| `FIBER_RPC_URL` | no | `http://127.0.0.1:18227` (mock) | Merchant/escrow FNN JSON-RPC endpoint. Real mode sets `8227` via `npm run serve:real`; `demo` runs the in-process rail |
 | `FIBER_RPC_TOKEN` | no | — | Bearer token when the node enables auth |
-| `PAYER_RPC_URL` | no | `http://127.0.0.1:8237` | Payer FNN endpoint used by the in-app payer, or `demo` |
+| `PAYER_RPC_URL` | no | `http://127.0.0.1:18228` (mock) | Payer FNN endpoint used by the in-app payer; real mode sets `8237`; `demo` runs the in-process rail |
 | `PAYER_RPC_TOKEN` | no | — | Bearer token for the payer node |
 | `DEMO_MODE` | no | `true` | Labels the deployment as a demo in `/api/health` and `/api/fiber/status`; the rail itself is chosen by `FIBER_RPC_URL` |
 | `DEMO_PAYER` | no | `true` | Enables the in-app payer button; set `false` for a public deployment where buyers pay from their own wallet |

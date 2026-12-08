@@ -12,15 +12,20 @@ const scriptSchema = z.object({
 const onVercel = Boolean(process.env.VERCEL);
 
 const envSchema = z.object({
-  // "demo" runs the in-process rail (lib/fiber/demo-rail.ts); anything else must be a URL.
+  // `demo` runs the in-process rail (lib/fiber/demo-rail.ts); anything else must be a URL.
   // A serverless host has no local node, so `demo` is the default there.
+  //
+  // Elsewhere the default is the **mock rail** the README tells you to start
+  // (`npm run mock:fiber`), because that is the zero-config path for a fresh checkout.
+  // Real Fiber mode sets 8227/8237 through `npm run serve:real` or `.env.local`, and the
+  // e2e scripts set their own endpoints.
   FIBER_RPC_URL: z
     .union([z.literal("demo"), z.string().url()])
-    .default(onVercel ? "demo" : "http://127.0.0.1:8227"),
+    .default(onVercel ? "demo" : "http://127.0.0.1:18227"),
   FIBER_RPC_TOKEN: z.string().min(1).optional(),
   PAYER_RPC_URL: z
     .union([z.literal("demo"), z.string().url()])
-    .default(onVercel ? "demo" : "http://127.0.0.1:8237"),
+    .default(onVercel ? "demo" : "http://127.0.0.1:18228"),
   PAYER_RPC_TOKEN: z.string().min(1).optional(),
   DEMO_MODE: z.enum(["true", "false"]).default("true"),
   DEMO_PAYER: z.enum(["true", "false"]).default("true"),

@@ -45,7 +45,7 @@ Useful checks:
 ```bash
 curl -s http://localhost:3000/api/health        # rail + asset + channel summary
 curl -s http://localhost:3000/api/fiber/status  # FNN version, channels, demoPayer
-npm run check                                   # typecheck + lint + 88 tests
+npm run check                                   # typecheck + lint + 89 tests
 npm run verify                                  # mock end-to-end (release/cancel/expiry)
 npm run smoke:photos                            # upload + serve + min-2 photo rule
 npm run build && npm run start                  # production build on :3000
@@ -61,12 +61,15 @@ cp .env.example .env.local
 ```
 
 The defaults are correct for the mock rail. Every variable is documented in the
-[root README](../README.md#i-environment-variables). Notes:
+[root README](../README.md#configuration). Notes:
 
-- `DEMO_MODE=true` uses the mock; `false` points at real FNN.
-- `DEMO_PAYER=false` hides the in-app payer and shows the external-wallet QR flow instead.
-- `DEMO_ASSET=RUSD` additionally requires `RUSD_TYPE_SCRIPT` (the mock placeholder is invalid on
-  purpose).
+- The rail is chosen by `FIBER_RPC_URL`: the default `http://127.0.0.1:18227` is the mock,
+  `demo` runs it in process, and `npm run serve:real` points at the real node on `8227`.
+  `DEMO_MODE` only labels the deployment as a demo.
+- `DEMO_PAYER=false` hides the in-app payer; the receipt then offers the invoice to copy into
+  an external wallet instead.
+- `DEMO_ASSET=UDT` additionally requires `UDT_TYPE_SCRIPT` (the `RUSD` name and
+  `RUSD_TYPE_SCRIPT` still work as legacy aliases; the mock placeholder is invalid on purpose).
 - Never commit `.env.local`, `data/ckb/key` or `fiber/store`.
 
 ## 4. Real testnet mode
