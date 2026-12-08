@@ -319,7 +319,17 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
       setIsBusyId(handoffId);
       setBusyActionLabel(`Locking ${getAssetLabel()} in Fiber hold…`);
       try {
-        const order = await payOrderApi(target.order.id);
+        let order = await payOrderApi(target.order.id);
+        // Settlement is asynchronous: the payment can still be Inflight when this
+        // returns. Poll the order so the buyer sees "Funds secured" instead of
+        // staying on "Awaiting" after their money has actually moved.
+        if (order.status === 'AWAITING_PAYMENT') {
+          setBusyActionLabel('Waiting for the hold to confirm…');
+          for (let attempt = 0; attempt < 15 && order.status === 'AWAITING_PAYMENT'; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 800));
+            order = await syncOrderApi(target.order.id).catch(() => order);
+          }
+        }
         upsertHandoff({ ...target, status: 'RESERVED', order });
       } catch (error) {
         upsertHandoff({
