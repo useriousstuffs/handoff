@@ -21,6 +21,7 @@ payments, so nothing is locked up front and the seller is paid only for what ran
   [the RUSD note](docs/evidence/2026-12-04-rusd-blocked.md)).
 - **Network:** CKB testnet (Pudge) · Fiber Network Node v0.10.1
 - **Stack:** Next.js 16 · TypeScript · Tailwind 4 · JSON document store · no backend services
+- **License:** MIT
 - **Docs:** [project description](#project-description) · [API reference](docs/api.md) ·
   [architecture](docs/architecture.md) · [evidence](docs/evidence)
 
@@ -133,9 +134,12 @@ Fiber is not used as a badge here; each mode maps to a specific mechanism:
 | Chain-agnostic correctness | Currency (`Fibb`/`Fibt`/`Fibd`) is derived from `node_info.chain_hash`, not hardcoded | Pointing the app at mainnet or devnet does not silently mint testnet invoices. |
 | Meter cannot drain the platform wallet | Channel `local_balance` read before a tick and used as a spend guard (25% cap) | The payer is a hosted node; the guard bounds what one session can move. |
 
-Real value moved on testnet during development: a 100 CKB channel between two local FNN
-nodes, escrow settlements and refunds, and meter ticks that changed the channel balances by
-exactly the amount paid.
+Real value moved on testnet during development: a funded channel between two local FNN nodes,
+escrow settlements and refunds, and meter ticks that moved exactly the amount paid. The current
+channel is listed under [Blockchain Integration](#blockchain-integration). The escrow rail settles
+in **CKB** because the Stable++ RUSD faucet cannot fund a channel (its contract rejects even a 1
+RUSD self-transfer); the RUSD code path exists and is config-switchable, and the demo does not
+pretend to use it.
 
 ### Who it is for
 
@@ -145,27 +149,6 @@ settle with cash or blind trust. The first audience is deliberately one communit
 broad marketplace: the product needs density of in-person meetups more than reach.
 
 The rental mode extends the same audience to people who own gear but will not sell it.
-
-### What is implemented today
-
-| Capability | State |
-|---|---|
-| Listing with 2–6 validated photos and a shareable link | Working |
-| Listing mode: sell only, rent only, or both — with separate sale and per-unit prices | Working |
-| Hold-invoice escrow: create, pay, observe `Received`, release, cancel, expire | Working on real testnet |
-| Meter: start, per-unit keysend ticks, server-side cap, stop, resume after reload | Working on real testnet |
-| `/rent` page: meter-first entry point with live pricing and rentable listings | Working |
-| One running meter per listing; idle meters closed after 30 minutes | Working |
-| Asset guard: a listing priced in another asset is refused before an invoice exists | Working |
-| Proof drawer: invoice, payment hash, statuses, channel effect | Working |
-| Seller payout to an external address | Working on real testnet: the seller saves a Fiber invoice, the server validates it for the exact net amount, and release pays it after settling the hold |
-| Browser wallet / non-custodial payer | **Not built**; the payer is a platform-hosted testnet node |
-| Public relay routing | **Not built**; payments need both nodes reachable |
-| Hosted deployment | **None**; run it locally |
-
-The escrow rail settles in **CKB** because the Stable++ RUSD faucet cannot fund a channel
-(its contract rejects even a 1 RUSD self-transfer). The RUSD code path exists and is
-config-switchable; the demo does not pretend to use it.
 
 ### What Handoff is not
 
@@ -196,7 +179,7 @@ the caveat that today's payer is operated by the platform.
 | **Listing mode** | Seller picks *Sell only*, *Rent only* or *Sell or rent* on the create form, with a separate sale price and per-unit rental price | `createHandoffSchema` stores `mode` plus only the prices that apply; order/meter/payout each refuse the wrong mode with `409` | Implemented (`MODES=PASS`, `UI_MODES=PASS`) |
 | **Edit terms** | Seller copy → **Edit price or mode** on an open listing | `PATCH /api/handoffs/:id` updates mode and prices; refused while a buyer holds it or a meter runs. A sale-price change clears the saved payout invoice | Implemented (`EDIT=PASS`, `EDIT_UI=PASS`) |
 | Public relay routing | — | Multi-hop payments through public relays | Not implemented — needs a publicly reachable node |
-| Browser wallet | — | JoyID/CCC connection instead of the demo payer | Not implemented |
+| Browser-funded payments | — | The buyer pays from their own Fiber node instead of the platform payer. Wallet **identity** (CCC + JoyID) is implemented; funding a channel from the browser is not | Not implemented |
 | Seller payout | Seller pastes a Fiber invoice for the exact net amount (seller copy of the handoff page) | `POST /api/handoffs/:id/payout` parses it with `parse_invoice`, checks currency, CKB-vs-UDT and the exact net, stores it on the listing; release settles the hold and pays that invoice from the escrow node | Implemented |
 | Notifications | — | Email or Telegram updates | Not implemented |
 
@@ -679,8 +662,9 @@ criterion in [docs/](docs), Fiber calls stay inside `handoff/lib/fiber`, and eve
 
 ## License
 
-No open-source license has been chosen for this repository. Add a `LICENSE` file before any public
-release.
+MIT — see [LICENSE](LICENSE). The code is published for reuse; the four product photos under
+`handoff/public/src/assets/images/` keep their own Creative Commons attribution (see
+`ATTRIBUTION.md` there), and Fiber Network is a separate project with its own license.
 
 ---
 
@@ -689,6 +673,7 @@ release.
 ```text
 repository/
 ├── README.md                  project overview (this file)
+├── LICENSE                    MIT
 ├── docs/
 │   ├── README.md              documentation index
 │   ├── api.md                 HTTP API reference (routes, schemas, errors)
@@ -739,5 +724,5 @@ repository/
 - The demo video is hosted on Google Drive, not committed (16 MB): [3-minute
   walkthrough](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing).
 - RUSD cannot be demonstrated until the Stable++ faucet is fixed.
-- No license file yet.
+- Browser-funded payments are not built: the payer is a platform-hosted testnet node.
 
