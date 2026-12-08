@@ -128,120 +128,132 @@ async function main() {
     ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
   });
 
-  // 1 — the problem (landing, 26 s)
+  // 1 — know-how first: the model in three steps (30 s)
   await scene(browser, "scene1", async (page) => {
     await page.goto(`${CKB}/`, { waitUntil: "networkidle" });
-    await sleep(1500);
+    await sleep(1200);
+    for (const tab of ["Lock", "Inspect", "Release", "Meter"]) {
+      await page.getByRole("tab", { name: new RegExp(`${tab}$`, "i") }).first().click({ timeout: 4000 }).catch(() => undefined);
+      await sleep(3500);
+    }
     await page.mouse.wheel(0, 900);
-    await sleep(2500);
-    await page.getByRole("tab", { name: /^Meter$/i }).first().click().catch(() => undefined);
-    await sleep(3500);
-    await page.mouse.wheel(0, -900);
-    await sleep(2000);
-    await page.mouse.wheel(0, 700);
-    await sleep(3000);
+    await sleep(5000);
     await page.mouse.wheel(0, 600);
-    await sleep(4000);
+    await sleep(5000);
+    await page.mouse.wheel(0, -1200);
+    await sleep(3000);
   });
 
-  // 2 — one link, two rails (seller form + token listing, 30 s)
+  // 2 — seller creates the listing that the rest of the video uses (30 s)
+  let listingId = "";
   await scene(browser, "scene2", async (page) => {
     await page.goto(`${CKB}/sell`, { waitUntil: "networkidle" });
-    await sleep(1200);
-    await page.getByLabel(/item name|title/i).first().fill("Leica M10-R — demo listing").catch(() => undefined);
-    await page.getByRole("radio", { name: /sell or rent/i }).first().click().catch(() => undefined);
-    await page.getByLabel(/^Price/i).first().fill("0.5").catch(() => undefined);
-    await page.getByLabel(/Rental price per unit/i).first().fill("0.1").catch(() => undefined);
-    await page.getByLabel(/meetup/i).first().click().catch(() => undefined);
-    await sleep(4000);
+    await sleep(1500);
+    await page.locator("#sell-item").pressSequentially("Leica M10-R — video demo", { delay: 55 });
+    await sleep(1500);
+    await page.getByRole("radio", { name: /sell or rent/i }).first().click();
+    await sleep(2000);
+    await page.locator("#sell-price").fill("0.5");
+    await sleep(1800);
+    await page.locator("#sell-rent-price").fill("0.1");
+    await sleep(1800);
+    await page.locator("#sell-place").fill("Sightglass Coffee, SoMa");
+    await page
+      .locator("#sell-description")
+      .fill("Clean rangefinder, two batteries, leather half case. Inspect before release.");
+    await sleep(1500);
+    const images = path.resolve("handoff/public/src/assets/images");
+    await page.locator("#sell-photos").setInputFiles([
+      { name: "front.jpg", mimeType: "image/jpeg", buffer: fs.readFileSync(path.join(images, "rangefinder_camera_studio_1796314011823.jpg")) },
+      { name: "detail.jpg", mimeType: "image/jpeg", buffer: fs.readFileSync(path.join(images, "rangefinder_camera_studio_1796314011823_detail.jpg")) },
+    ]);
+    await sleep(4500);
     await page.mouse.wheel(0, 600);
-    await sleep(4000);
-    const udt = await api(UDT, "/api/handoffs");
-    const cheapest = (udt?.data?.handoffs ?? [])
-      .filter((handoff) => handoff.status === "OPEN")
-      .sort((a, b) => Number(a.price) - Number(b.price))[0];
-    if (cheapest) {
-      await page.goto(`${UDT}/h/${cheapest.id}`, { waitUntil: "networkidle" });
-      await sleep(6000);
-      await page.mouse.wheel(0, 400);
-      await sleep(4000);
-    }
+    await sleep(3500);
+    await page.mouse.wheel(0, -400);
+    await sleep(1500);
+    await page.getByRole("button", { name: /Create handoff link/i }).first().click();
+    await page.getByText(/Handoff link ready/i).first().waitFor({ timeout: 45000 });
+    const listed = await api(CKB, "/api/handoffs");
+    const created = (listed?.data?.handoffs ?? []).find((h) => h.title === "Leica M10-R — video demo");
+    listingId = created?.id ?? "";
+    if (!listingId) throw new Error("created listing not found through the API");
+    await sleep(6000);
   });
 
-  // 3 — lock and pay in escrow (33 s)
+  // 3 — the buyer opens that exact link, locks and pays (33 s)
   await scene(browser, "scene3", async (page) => {
-    await openListing(page, CKB);
+    await page.goto(`${CKB}/h/${listingId}`, { waitUntil: "networkidle" });
+    await sleep(3000);
+    await page.mouse.wheel(0, 400);
     await sleep(2500);
+    await page.mouse.wheel(0, -400);
+    await sleep(1500);
     await page.getByRole("button", { name: /^Lock / }).first().click();
     await page
       .getByRole("button", { name: /^Pay with demo wallet/ })
       .first()
       .waitFor({ timeout: 30000 });
-    await sleep(2500);
+    await sleep(3500);
     await payAndSecure(page, CKB);
-    await sleep(2500);
+    await sleep(8000);
     await page.mouse.wheel(0, 500);
-    await sleep(2500);
-    await page.getByRole("button", { name: /Under the hood/i }).first().click().catch(() => undefined);
-    await sleep(5000);
+    await sleep(4000);
+    await page.mouse.wheel(0, 400);
+    await sleep(4000);
   });
 
-  // 4 — how it uses Fiber (proof drawer + matrix, 29 s)
-  // Scenes 4 and 5 share two held orders: one to inspect and release, one to cancel.
-  const toRelease = await stageHeldOrder(CKB);
-  const toCancel = await stageHeldOrder(CKB);
+  // 4 — how it uses Fiber, on this order (28 s)
   await scene(browser, "scene4", async (page) => {
-    await page.goto(`${CKB}/h/${toRelease.handoffId}`, { waitUntil: "networkidle" });
+    await page.goto(`${CKB}/h/${listingId}`, { waitUntil: "networkidle" });
     await sleep(1500);
     await page.getByRole("button", { name: /Under the hood/i }).first().click().catch(() => undefined);
+    await sleep(7000);
+    await page.mouse.wheel(0, 700);
     await sleep(6000);
-    await page.mouse.wheel(0, 600);
-    await sleep(5000);
     await page.goto(`${CKB}/matrix`, { waitUntil: "networkidle" });
-    await sleep(4000);
-    await page.mouse.wheel(0, 700);
-    await sleep(4000);
-    await page.mouse.wheel(0, 700);
-    await sleep(4000);
+    await sleep(5000);
+    await page.mouse.wheel(0, 800);
+    await sleep(5000);
   });
 
-  // 5 — release settles, cancel refunds (30 s)
+  // 5 — release settles, and the seller's payout invoice is paid (32 s)
   await scene(browser, "scene5", async (page) => {
-    await page.goto(`${CKB}/h/${toRelease.handoffId}`, { waitUntil: "networkidle" });
-    await sleep(2500);
+    await page.goto(`${CKB}/h/${listingId}`, { waitUntil: "networkidle" });
+    await sleep(3000);
     await page.getByRole("button", { name: /^Release / }).first().click();
     await page.getByRole("button", { name: /Yes, release funds now/i }).first().click();
     await page.getByText(/Settlement complete/i).first().waitFor({ timeout: 30000 });
-    await sleep(5000);
-    await page.goto(`${CKB}/h/${toCancel.handoffId}`, { waitUntil: "networkidle" });
+    await sleep(6000);
+    await page.getByRole("button", { name: /Seller copy/i }).first().click().catch(() => undefined);
     await sleep(2500);
-    await page.getByRole("button", { name: /^Cancel (hold|and refund)/i }).first().click().catch(() => undefined);
-    await page.getByText(/Cancelled|Refunded|funds returned/i).first().waitFor({ timeout: 30000 }).catch(() => undefined);
-    await sleep(4000);
+    await page.mouse.wheel(0, 900);
+    await sleep(5000);
+    await page.mouse.wheel(0, 300);
+    await sleep(6000);
   });
 
-  // 6 — renting + identity (31 s)
+  // 6 — renting + wallet identity (26 s)
   await scene(browser, "scene6", async (page) => {
     await page.goto(`${CKB}/rent`, { waitUntil: "networkidle" });
     await sleep(2000);
     await openListing(page, CKB);
     await page.getByRole("button", { name: /^Start meter$/ }).first().click();
-    await sleep(11000);
+    await sleep(9000);
     await page.getByRole("button", { name: /^Stop meter$/ }).first().click().catch(() => undefined);
-    await sleep(3000);
+    await sleep(2500);
     await page.goto(`${CKB}/`, { waitUntil: "networkidle" });
     await sleep(1500);
     await page.getByRole("button", { name: /Connect wallet/i }).first().click();
-    await sleep(5000);
+    await sleep(4000);
   });
 
   await browser.close();
   const recorded = fs.readdirSync(SCENES).filter((file) => file.endsWith(".webm")).sort();
-  console.log(JSON.stringify({ scenes: recorded, dir: SCENES }, null, 2));
+  console.log(JSON.stringify({ scenes: recorded, listingId, payoutInvoice, dir: SCENES }, null, 2));
 }
 
 main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
-

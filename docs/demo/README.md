@@ -1,19 +1,23 @@
 # Demo recording
 
-`handoff-demo-3min.mp4` is the submission demo: **2:58**, 1920×1080, H.264 with an AAC narration
-track. It is a scripted take of the real product, not a mock-up — every payment shown settles on CKB
-testnet (and one on the testnet cWBTC token rail).
+`handoff-demo-3min.mp4` is the submission demo: **2:59.6**, 1920×1080, H.264 with an AAC narration
+track. It is a scripted take of the real product, not a mock-up — and it is one continuous flow: the
+listing created on camera is the listing the buyer locks, releases and pays out later in the same
+video.
 
 ## Scenes
 
 | Time | Screen | Beat |
 |---|---|---|
-0:00 | landing | the problem: somebody has to go first |
-0:26 | seller desk → cWBTC listing | one link; sell / rent / both; CKB **and** a UDT |
-0:55 | checkout | lock → pay → "funds secured, not captured" |
-1:23 | receipt + proof drawer + matrix | **how it uses Fiber**: RPC, hold invoice, settle, keysend, UDT script |
-1:52 | release → settlement; cancel → refund | money moves, or comes back |
-2:22 | `/rent` meter, wallet dialog | pay per unit; wallet identity; close |
+0:00 | landing, hero tabs (Lock → Inspect → Release → Meter) | **know-how first**: the model in three steps |
+0:32 | seller desk → link ready | the seller types the item, picks *Sell or rent*, sets 0.5 CKB and 0.1/unit, adds two photos, publishes |
+1:02 | that same link | the buyer locks 0.5 CKB, pays, receipt flips to "funds secured, not captured" |
+1:35 | proof drawer + state matrix | **how it uses Fiber**: merchant node's hold invoice, payer node's payment, statuses, no on-chain tx per trade |
+2:03 | release → settlement; seller copy → payout | preimage settles the hold, the seller's payout invoice is paid, hash shown |
+2:34 | `/rent` meter, wallet dialog | per-unit keysend, capped; JoyID/OKX/UniSat identity; close |
+
+Every click in the narration is the click on screen ("I press Lock", "I press Release, and confirm"),
+and the voice explains what the underlying Fiber call does at that moment.
 
 `handoff-demo-3min.srt` holds the narration with timings. The voice is Windows SAPI (Microsoft
 David) — intelligible but synthetic. To use your own voice, read the SRT and re-mux:
