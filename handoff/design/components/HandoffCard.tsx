@@ -15,18 +15,29 @@ interface HandoffCardProps {
   handoff: HandoffItem;
   onOpen: (id: string) => void;
   variant?: 'grid' | 'list';
+  /**
+   * Which price the card advertises. `/rent` lists rent-capable items, so it must show
+   * the per-unit price even for a listing that can also be sold; without this a renter
+   * sees the sale price on a rental page.
+   */
+  priceView?: 'sale' | 'rent';
 }
 
 export function HandoffCard({
   handoff,
   onOpen,
   variant = 'grid',
+  priceView = 'sale',
 }: HandoffCardProps) {
   const { assetLabel } = useHandoffStore();
   const [imgFailed, setImgFailed] = useState(false);
   const breakdown = calculateFeeBreakdown(handoff.priceRusd);
-  const rentOnly = listingMode(handoff) === 'RENT';
-  const displayPrice = rentOnly ? (handoff.rentPriceRusd ?? handoff.priceRusd) : handoff.priceRusd;
+  const rentView = priceView === 'rent' || listingMode(handoff) === 'RENT';
+  const displayPrice = rentView
+    ? (handoff.rentPriceRusd ?? handoff.priceRusd)
+    : handoff.priceRusd;
+  // Metered units pay the full rental price: there is no seller fee to net out.
+  const displayBreakdown = calculateFeeBreakdown(displayPrice);
   const presentation = getStatePresentation(
     handoff.status,
     handoff.order,
@@ -66,9 +77,9 @@ export function HandoffCard({
               <span className="font-mono text-xs font-medium text-[#525252]">{assetLabel}</span>
             </div>
             <div className="font-mono text-xs text-[#525252] tabular-nums">
-              {rentOnly
+              {rentView
                 ? 'per unit · no deposit'
-                : `Net ${breakdown.netFormatted} ${assetLabel}`}
+                : `Net ${displayBreakdown.netFormatted} ${assetLabel}`}
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-[#9E3300]" aria-hidden="true" />
@@ -114,7 +125,7 @@ export function HandoffCard({
           <span>{displayPrice}</span>
           <span className="text-[11px] text-[#525252]">
             {assetLabel}
-            {rentOnly ? ' /unit' : ''}
+            {rentView ? ' /unit' : ''}
           </span>
         </span>
       </div>

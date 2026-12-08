@@ -205,6 +205,7 @@ export function RentPage({ onNavigate }: RentPageProps) {
               <HandoffCard
                 key={handoff.id}
                 handoff={handoff}
+                priceView="rent"
                 onOpen={(id) => onNavigate(`/h/${id}`)}
               />
             ))}
