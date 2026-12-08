@@ -30,6 +30,7 @@ export type ErrorScenario =
   | 'SERVICE_OFFLINE'
   | 'LISTING_UNAVAILABLE'
   | 'INSUFFICIENT_LIQUIDITY'
+  | 'PAYMENT_FAILED'
   | 'EXPIRED_WHILE_POLLING'
   | 'RELEASE_FAILED'
   | 'CANCEL_FALLBACK'
@@ -126,6 +127,24 @@ export function getHoldWindowHours(): number {
   return holdWindowHours;
 }
 
+// Seller fee in basis points, hydrated from the server so the receipt and the seller
+// desk never claim "1%" while FEE_BPS charges something else.
+let feeBps = 100;
+
+export function setFeeBps(bps: number): void {
+  feeBps = Number.isFinite(bps) && bps >= 0 ? Math.round(bps) : 100;
+}
+
+export function getFeeBps(): number {
+  return feeBps;
+}
+
+/** `1%`, `0.5%`, `2.5%` for the current deployment fee. */
+export function feePercentLabel(bps: number = feeBps): string {
+  const percent = bps / 100;
+  return `${Number.isInteger(percent) ? percent.toFixed(0) : percent}%`;
+}
+
 const SCALE = 100_000_000n; // 8 decimal places (down to 0.00000001 of the asset)
 
 export function parseRusdToUnits(input: string): bigint | null {
@@ -163,10 +182,10 @@ export function formatUnitsToRusd(units: bigint): string {
 
 /**
  * Computes the seller fee in base units, rounded half-up to the nearest unit.
- * The backend applies the same rounding (`lib/domain/fees.ts`), so the receipt
- * and the stored order always agree.
+ * The backend applies the same formula (`lib/domain/fees.ts`) with the deployment's
+ * FEE_BPS, so the receipt and the stored order always agree. Pass `bps` only in tests.
  */
-export function calculateFeeBreakdown(priceInput: string): FeeBreakdown {
+export function calculateFeeBreakdown(priceInput: string, bps: number = feeBps): FeeBreakdown {
   const units = parseRusdToUnits(priceInput);
   if (units === null || units <= 0n) {
     return {
@@ -180,8 +199,8 @@ export function calculateFeeBreakdown(priceInput: string): FeeBreakdown {
     };
   }
 
-  // 1% fee rounded to nearest unit (half up)
-  const feeUnits = (units + 50n) / 100n;
+  // Same expression as lib/domain/fees.ts: (amount * bps + 5000) / 10000, half-up.
+  const feeUnits = (units * BigInt(Math.max(0, Math.round(bps))) + 5_000n) / 10_000n;
   const netUnits = units - feeUnits;
 
   return {
@@ -602,6 +621,31 @@ export function getStatePresentation(
     };
   }
 
+  if (errorScenario === 'PAYMENT_FAILED') {
+    return {
+      tone: 'red',
+      handoffBadge: handoffStatus === 'RESERVED' ? 'Reserved' : 'Open',
+      orderHeadline: 'The payment did not complete.',
+      buyerSummary:
+        order?.errorMessage ??
+        'No funds were taken. The hold invoice is still open, so the payment can be retried.',
+      sellerSummary:
+        'The buyer tried to lock funds and the payment failed. Nothing reached escrow.',
+      primaryActionLabel: 'Retry payment',
+      secondaryActionLabel: order ? 'Refresh status' : null,
+      recoveryActionLabel: 'Create a new hold',
+      safetyNote: 'A failed payment moves nothing. Balances are unchanged.',
+      progressStep: 1,
+      technicalPairLabel: `Invoice: ${order?.invoiceStatus ?? 'Open'} · Payment: Failed`,
+      proofSteps: [
+        { label: 'Payment request', state: 'complete', detail: 'Hold invoice active' },
+        { label: 'Funds received', state: 'failed', detail: 'Payment failed in routing' },
+        { label: 'Payment in flight', state: 'pending', detail: 'Not delivered' },
+        { label: 'Settlement released', state: 'pending', detail: 'Not settled' },
+      ],
+    };
+  }
+
   if (errorScenario === 'EXPIRED_WHILE_POLLING' || order.status === 'EXPIRED') {
     return {
       tone: 'red',
@@ -682,7 +726,7 @@ export function getStatePresentation(
         buyerSummary:
           `Final settlement complete. ${amountFormatted} ${assetLabel} was released to the seller.`,
         sellerSummary:
-          `Payment settled. ${order.netToSellerRusd} ${assetLabel} net released after 1% seller fee.`,
+          `Payment settled. ${order.netToSellerRusd} ${assetLabel} net released after a ${feePercentLabel()} seller fee.`,
         primaryActionLabel: null,
         secondaryActionLabel: null,
         recoveryActionLabel: null,

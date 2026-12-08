@@ -7,7 +7,7 @@ import type {
   InvoiceStatus,
   PaymentStatus,
 } from "../domain/escrow";
-import { calculateFeeBreakdown } from "../domain/escrow";
+import { calculateFeeBreakdown, formatUnitsToRusd, parseRusdToUnits } from "../domain/escrow";
 
 type ApiEnvelope<T> =
   | { ok: true; data: T }
@@ -22,7 +22,7 @@ type ApiHandoff = {
   price?: string;
   rentPrice?: string;
   mode?: "SALE" | "RENT" | "BOTH";
-  asset: "CKB" | "RUSD";
+  asset: "CKB" | "UDT";
   images?: string[];
   payoutInvoice?: string;
   meetupStart: string;
@@ -40,7 +40,7 @@ type ApiOrder = {
   amount: string;
   fee: string;
   feeBps: number;
-  asset: "CKB" | "RUSD";
+  asset: "CKB" | "UDT";
   invoiceAddress: string;
   paymentHash: string;
   paymentStatus?: PaymentStatus;
@@ -114,7 +114,11 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 function mapOrder(order: ApiOrder | null): EscrowOrder | null {
   if (!order) return null;
-  const breakdown = calculateFeeBreakdown(order.amount);
+  // The server already decided the fee it will charge. Recompute nothing here: derive
+  // only the display strings from the stored amount and fee so a deployment with a
+  // non-default FEE_BPS shows the fee it actually charges.
+  const amountUnits = parseRusdToUnits(order.amount) ?? 0n;
+  const feeUnits = parseRusdToUnits(order.fee) ?? 0n;
   const errorScenario: ErrorScenario = order.lastError ? "PAYOUT_PENDING" : "NONE";
 
   return {
@@ -126,9 +130,9 @@ function mapOrder(order: ApiOrder | null): EscrowOrder | null {
     paymentStatus: (order.paymentStatus ?? "None") as PaymentStatus,
     invoice: order.invoiceAddress,
     paymentHash: order.paymentHash,
-    amountRusd: breakdown.amountFormatted,
-    sellerFeeRusd: breakdown.feeFormatted,
-    netToSellerRusd: breakdown.netFormatted,
+    amountRusd: formatUnitsToRusd(amountUnits),
+    sellerFeeRusd: formatUnitsToRusd(feeUnits),
+    netToSellerRusd: formatUnitsToRusd(amountUnits > feeUnits ? amountUnits - feeUnits : 0n),
     createdAt: order.createdAt,
     expiresAt: order.expiresAt,
     heldAt: order.heldAt ?? null,
@@ -323,7 +327,9 @@ export function errorScenarioFor(error: unknown): ErrorScenario {
   }
   if (code === "INSUFFICIENT_LIQUIDITY") return "INSUFFICIENT_LIQUIDITY";
   if (code === "INVOICE_EXPIRED") return "EXPIRED_WHILE_POLLING";
-  if (code === "PAYMENT_FAILED") return "EXPIRED_WHILE_POLLING";
+  // A failed payment is not an expired hold: the invoice window may still be open and
+  // no funds moved. It gets its own copy so the screen does not claim a timeout.
+  if (code === "PAYMENT_FAILED") return "PAYMENT_FAILED";
   if (code === "FIBER_UNAVAILABLE" || code === "FIBER_RPC_ERROR") return "RAIL_OFFLINE";
   return "RAIL_OFFLINE";
 }

@@ -80,8 +80,11 @@ export class JsonStore {
     try {
       const parsed = JSON.parse(raw) as Partial<Db>;
       // `RUSD` is the legacy name of the single UDT rail; normalise it on read so a
-      // stored row and the configured rail compare equal.
-      const rail = (asset: string): "CKB" | "UDT" => (asset === "CKB" ? "CKB" : "UDT");
+      // stored row and the configured rail compare equal. Only an explicit UDT name
+      // maps to UDT: rows written before the token rail existed carry `CKB` (or no
+      // asset at all), and defaulting those to UDT would reject them as a mismatch.
+      const rail = (asset: string | undefined): "CKB" | "UDT" =>
+        asset === "UDT" || asset === "RUSD" ? "UDT" : "CKB";
       return {
         version: 1,
         sellers: parsed.sellers ?? [],

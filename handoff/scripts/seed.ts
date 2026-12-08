@@ -8,7 +8,9 @@ import { meetupWindowUtc } from "../lib/utils/time";
 process.env.DATA_DIR ??= "./data";
 process.env.DEMO_MODE ??= "true";
 process.env.DEMO_ASSET ??= "CKB";
-process.env.RUSD_TYPE_SCRIPT ??= JSON.stringify({
+// A deliberately fake type script: the local rail never touches a chain, and the real
+// script comes from UDT_TYPE_SCRIPT. (The all-zero hash can never match a real cell.)
+process.env.UDT_TYPE_SCRIPT ??= JSON.stringify({
   code_hash: `0x${"0".repeat(64)}`,
   hash_type: "type",
   args: "0x",

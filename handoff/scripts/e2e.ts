@@ -14,8 +14,9 @@ import { startMockFiber } from "./mock-fiber";
 
 process.env.DATA_DIR = "./.handoff-data/e2e";
 process.env.DEMO_MODE = "true";
-process.env.DEMO_ASSET = "RUSD";
-process.env.RUSD_TYPE_SCRIPT = JSON.stringify({
+// The mock exercises the UDT branch of the rail; the script is deliberately fake.
+process.env.DEMO_ASSET = "UDT";
+process.env.UDT_TYPE_SCRIPT = JSON.stringify({
   code_hash: `0x${"0".repeat(64)}`,
   hash_type: "type",
   args: "0x",

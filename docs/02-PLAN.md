@@ -58,7 +58,7 @@ handoff/
     domain/{handoff,order,state-machine}.ts
     http/{errors,validation,handler}.ts
     utils/{ids,time,logger}.ts
-  scripts/{mock-fiber.mjs,seed.mjs,e2e.mjs}
+  scripts/{mock-fiber,seed,e2e}.ts
   tests/
   docs/
   .env.example

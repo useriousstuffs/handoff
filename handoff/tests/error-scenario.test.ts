@@ -21,7 +21,8 @@ describe("errorScenarioFor — the UI must not blame the wrong thing", () => {
     expect(errorScenarioFor(err("FIBER_RPC_ERROR"))).toBe("RAIL_OFFLINE");
     expect(errorScenarioFor(err("INSUFFICIENT_LIQUIDITY"))).toBe("INSUFFICIENT_LIQUIDITY");
     expect(errorScenarioFor(err("INVOICE_EXPIRED"))).toBe("EXPIRED_WHILE_POLLING");
-    expect(errorScenarioFor(err("PAYMENT_FAILED"))).toBe("EXPIRED_WHILE_POLLING");
+    // A failed payment is not an expired hold: the invoice window may still be open.
+    expect(errorScenarioFor(err("PAYMENT_FAILED"))).toBe("PAYMENT_FAILED");
   });
 
   it("passes the server message through so the UI can quote it", () => {

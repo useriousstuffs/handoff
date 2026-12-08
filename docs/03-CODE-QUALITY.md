@@ -118,22 +118,23 @@
 
 ## Tooling
 
+The real `package.json` scripts (no formatter is configured; ESLint and Prettier are not
+both used):
+
 ```json
 {
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint && npm test",
-    "mock:fiber": "node scripts/mock-fiber.mjs",
-    "seed": "node scripts/seed.mjs",
-    "verify": "node scripts/e2e.mjs"
+    "mock:fiber": "tsx scripts/mock-fiber.ts",
+    "seed": "tsx scripts/seed.ts",
+    "verify": "tsx scripts/e2e.ts"
   }
 }
 ```

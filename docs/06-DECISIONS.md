@@ -41,7 +41,7 @@
 
 - **Date:** 2026-12-03
 - **Status:** accepted
-- **Decision:** Ship `scripts/mock-fiber.mjs` implementing the v0.10.1 JSON-RPC shapes; use it for UI and integration tests.
+- **Decision:** Ship `lib/fiber/demo-rail.ts` (in-process) plus `scripts/mock-fiber.ts` (HTTP wrapper) implementing the v0.10.1 JSON-RPC shapes; use them for UI and integration tests.
 - **Context:** Real FNN setup (keys, faucet, channels, liquidity) blocks UI work and makes tests flaky.
 - **Consequences:** Fast iteration; must validate preimages and state transitions. **The demo recording must show a real testnet payment.**
 

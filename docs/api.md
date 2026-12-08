@@ -185,12 +185,15 @@ type SessionView = {
 Rules enforced by the server (`lib/domain/sessions.ts`, `lib/db/repo.ts`):
 
 - **One running meter per listing.** The check runs inside the JSON store's write lock, so
-  two concurrent starts cannot both pass it. A second start returns `409 CONFLICT`.
+  two concurrent starts cannot both pass it on one server instance. A second start returns
+  `409 CONFLICT`. With a shared KV store across instances the lock is per instance, so two
+  instances could still race; the demo runs a single instance per session.
 - **Idle meters are abandoned.** A `RUNNING` session with no tick for 30 minutes is closed
   when the next start evaluates it, so a crashed client cannot block a listing forever.
 - **Closed listings cannot be metered.** `SOLD` / `CANCELLED` returns `409 CONFLICT`.
-- **One tick at a time.** A second `tick` while one is in flight returns `409 CONFLICT`;
-  this is what stops a double-click or two tabs from paying twice for the same unit.
+- **One tick at a time.** A second `tick` while one is in flight on the same instance
+  returns `409 CONFLICT`; this is what stops a double-click from paying twice for the
+  same unit.
 - **The cap is enforced on money, not on clicks.** `unitsUsed` counts `Success` and
   `Inflight` ticks; a `Failed` tick is kept for audit but does not consume a unit. `tick`
   returns `409 CONFLICT` when the meter is not running or at `maxUnits`.

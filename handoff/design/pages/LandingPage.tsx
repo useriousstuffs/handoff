@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Lock, ShieldCheck, Timer } from 'lucide-react';
-import { calculateFeeBreakdown } from '../domain/escrow';
+import { calculateFeeBreakdown, feePercentLabel } from '../domain/escrow';
 import { useHandoffStore } from '../state/HandoffStore';
 import { HandoffCard } from '../components/HandoffCard';
 import { EmptyReceiptIllustration } from '../components/SealMark';
@@ -395,7 +395,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="rounded-[18px] bg-white p-5 shadow-[0_2px_10px_rgba(0,0,0,0.05)]">
             <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#181818] tabular-nums">
-              1%
+              {feePercentLabel()}
             </div>
             <div className="text-xs text-[#525252] mt-1">
               Seller fee, deducted on release

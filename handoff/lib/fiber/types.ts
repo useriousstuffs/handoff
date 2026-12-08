@@ -73,8 +73,12 @@ export type SendPaymentParams = {
 
 export type ChannelState = {
   state_name?: string;
-  /** Pipe-joined flags, e.g. "OUR_INIT_SENT|INIT_SENT". Absent on ChannelReady/Stale. */
-  state_flags?: string;
+  /**
+   * Pipe-joined flags, e.g. "OUR_INIT_SENT|INIT_SENT". Absent on ChannelReady/Stale.
+   * FNN 0.10.1 serialises a string; the Fiber docs show an array for the same field,
+   * and `lib/fiber/rpc.ts` accepts both, so the type must too.
+   */
+  state_flags?: string | string[];
 };
 
 export type Channel = {

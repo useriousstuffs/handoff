@@ -164,8 +164,10 @@ Rules:
 - Order becomes `HELD` when the **invoice is `Received`** and the payer's payment is **`Inflight` or `Success`**. On a hold invoice the payer stays `Inflight` during the decision window; `Success` arrives only after `settle_invoice`. (Verified by the mock E2E and the official hold-invoice tutorial.)
 - `settle_invoice` needs the exact preimage; a wrong preimage fails.
 - `final_expiry_delta` is the maximum hold. For a meetup, set **24–48h**; ensure it exceeds the meetup window + grace.
-- **UNKNOWN — cancel semantics:** the RPC doc comment says `cancel_invoice` only works when the invoice is `Open`, but the official hold-invoice tutorial cancels after `Received`. **Test this on testnet on day 1.** If cancel-after-Received fails, fall back to settle + refund and record the result in `07-OPEN-QUESTIONS.md`.
-- **UNKNOWN — payer-side failure after cancel:** confirm the payer's payment moves to `Failed` (not stuck `Inflight`). Test.
+- **Cancel after `Received` is supported** (verified on real testnet): `cancel_invoice` on a
+  held invoice returns `Cancelled`, so the refund path needs no settle-and-refund fallback —
+  `evidence/2026-12-04-real-testnet.md`.
+- **Payer status after cancel** moves to `Failed`, not stuck `Inflight` — same run.
 
 ## 5. Channels and liquidity
 
@@ -205,7 +207,7 @@ Testnet faucet/liquidity is limited; the flow is the same at any size.
 | No route | Graph/liquidity gap | `send_payment` error | 409 | "No payment route. Try again later." |
 | Payment `Failed` | Route/HTLC failure | `get_payment.failed_error` | map reason | "Payment failed. Nothing was captured." |
 | Settle fails | Wrong preimage / not `Received` | RPC error | log, retry once, alert | "Could not release. Support will check." |
-| Cancel fails after `Received` | **UNKNOWN** semantics | RPC error | test on day 1; fallback settle+refund | "Refund is being processed." |
+| Cancel after `Received` | Supported in v0.10.1 — verified on testnet | `cancel_invoice` result | none; the invoice reads `Cancelled` and the payer `Failed` | — |
 | RPC timeout | Node busy/network | `AbortSignal` | no blind retry on mutations | "Timed out. Check status." |
 | Wrong UDT/currency | Invoice/payment mismatch | validate before send | 422 | "Asset mismatch." |
 | Peer connected but `Init` missing | No announced address / relay handshake | RPC "Peer's feature not found, waiting for Init" | set unique `announced_node_name` + reachable `announced_addrs`; test local pair | "Peer not ready yet." |
@@ -225,9 +227,12 @@ Testnet faucet/liquidity is limited; the flow is the same at any size.
 
 ---
 
-## 8. Mock server contract
+## 8. Demo rail contract
 
-`scripts/mock-fiber.ts` implements the methods above with in-memory state:
+`lib/fiber/demo-rail.ts` implements the methods above with in-memory state, and
+`scripts/mock-fiber.ts` serves the same logic over HTTP for `npm run mock:fiber`. Both run
+the identical code, so the hosted demo (`FIBER_RPC_URL=demo`) and the local simulator
+cannot drift apart.
 
 - `send_payment` to a known invoice → payment `Inflight` (on the **payer**), invoice `Received`.
 - `get_payment` on the **merchant** node for an incoming hold returns

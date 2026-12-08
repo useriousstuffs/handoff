@@ -16,7 +16,7 @@ payments, so nothing is locked up front and the seller is paid only for what ran
 
 - **Status:** testnet prototype. Both flows are verified end-to-end on **CKB testnet**
   through the product's own HTTP API: escrow settle/refund, and a meter whose three keysend
-  ticks moved exactly the amount paid (2.46 CKB in the latest run). The RUSD stablecoin rail
+  ticks moved exactly the amount paid (1.5 CKB: 3 × 0.5). The RUSD stablecoin rail
   is implemented but deferred while the Stable++ faucet is broken (see
   [the RUSD note](docs/evidence/2026-12-04-rusd-blocked.md)).
 - **Network:** CKB testnet (Pudge) · Fiber Network Node v0.10.1
@@ -192,7 +192,7 @@ the caveat that today's payer is operated by the platform.
 | State matrix | Visits `/matrix` | Documents every order, invoice and payment state with its recovery path | Implemented |
 | RUSD pricing | Runs with `DEMO_ASSET=RUSD` | UDT type script is passed through invoices and payments | Limited — real RUSD is blocked by the Stable++ faucet |
 | One asset per deployment | Runs with any `DEMO_ASSET` | The ticker and every amount label follow the configured asset; `createOrder` rejects a listing stamped with another asset (`409 CONFLICT`) before any invoice is minted | Implemented (ADR-016) |
-| **Meter mode** | A renter opens `/rent`, picks a listing, chooses units and presses **Start meter** | Repeated **keysend** payments (invoice-free) of `rentPrice` per unit from the renter's node to the owner's node, capped at the authorised units; **Stop meter** ends it. Metered units pay the full rental price — the 1% fee applies to escrow releases only | Implemented — proven on real testnet (`METER=PASS`) |
+| **Meter mode** | A renter opens `/rent`, picks a listing, chooses units and presses **Start meter** | Repeated **keysend** payments (invoice-free) of `rentPrice` per unit from the renter's node to the owner's node, capped at the authorised units; **Stop meter** ends it. Metered units pay the full rental price — the seller fee (1% by default, `FEE_BPS`) applies to escrow releases only | Implemented — proven on real testnet (`METER=PASS`) |
 | **Listing mode** | Seller picks *Sell only*, *Rent only* or *Sell or rent* on the create form, with a separate sale price and per-unit rental price | `createHandoffSchema` stores `mode` plus only the prices that apply; order/meter/payout each refuse the wrong mode with `409` | Implemented (`MODES=PASS`, `UI_MODES=PASS`) |
 | **Edit terms** | Seller copy → **Edit price or mode** on an open listing | `PATCH /api/handoffs/:id` updates mode and prices; refused while a buyer holds it or a meter runs. A sale-price change clears the saved payout invoice | Implemented (`EDIT=PASS`, `EDIT_UI=PASS`) |
 | Public relay routing | — | Multi-hop payments through public relays | Not implemented — needs a publicly reachable node |
@@ -432,7 +432,7 @@ Pay with demo wallet → Funds secured → Release (or Cancel and refund).
 Checks:
 
 ```bash
-npm run check     # typecheck, lint, 79 unit tests
+npm run check     # typecheck, lint, 88 unit tests
 npm run verify    # mock end-to-end: release, cancel, expiry (starts its own mock on 18227)
 npm run build     # production build
 npm run start     # serve the build on :3000
@@ -473,7 +473,7 @@ optional; the defaults target the local mock rail.
 | `FIBER_RPC_TOKEN` | no | — | Bearer token when the node enables auth |
 | `PAYER_RPC_URL` | no | `http://127.0.0.1:8237` | Payer FNN endpoint used by the in-app payer, or `demo` |
 | `PAYER_RPC_TOKEN` | no | — | Bearer token for the payer node |
-| `DEMO_MODE` | no | `true` | `true` uses the demo rail, `false` uses real FNN |
+| `DEMO_MODE` | no | `true` | Labels the deployment as a demo in `/api/health` and `/api/fiber/status`; the rail itself is chosen by `FIBER_RPC_URL` |
 | `DEMO_PAYER` | no | `true` | Enables the in-app payer button; set `false` for a public deployment where buyers pay from their own wallet |
 | `DEMO_ASSET` | no | `CKB` | Rail: `CKB` or `UDT` (`RUSD` is a legacy alias for `UDT`) |
 | `UDT_TYPE_SCRIPT` | for `UDT` | — | Exact UDT type script JSON, e.g. testnet cWBTC |
@@ -553,7 +553,7 @@ Network, contracts, addresses and wallet requirements are documented in detail i
 
 | Suite | Command | Scope |
 |---|---|---|
-| Typecheck, lint, unit tests | `npm run check` | TypeScript, ESLint, 77 Vitest tests |
+| Typecheck, lint, unit tests | `npm run check` | TypeScript, ESLint, 88 Vitest tests |
 | Unit tests only | `npm test` | Amount parsing/formatting, order state machine, chain-to-currency mapping, Fiber error mapping, channel-state flags, asset guard, DB store corruption, preimage redaction, stale-meter arithmetic |
 | Coverage | `npm run test:coverage` | Vitest coverage report |
 | Mock end-to-end | `npm run verify` | create, pay, HELD, release; cancel; expiry, against the mock node |

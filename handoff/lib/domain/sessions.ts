@@ -16,7 +16,6 @@ import {
 import { getAssetConfig, getEscrowClient, getPayerClient } from "@/lib/fiber";
 import type { Channel } from "@/lib/fiber/types";
 import { AppError } from "@/lib/http/errors";
-import type { AssetSymbol } from "@/lib/types";
 import { newId } from "@/lib/utils/ids";
 import { nowIso } from "@/lib/utils/time";
 import { assertAssetMatchesConfig } from "./orders";
@@ -182,11 +181,22 @@ export async function startSession(input: {
     );
   }
 
+  const targetPubkey = escrowInfo.pubkey ?? channel.pubkey;
+  if (!targetPubkey) {
+    // A keysend payment needs a destination. Guessing one, or sending to "", would
+    // either pay the wrong node or fail opaquely, so refuse to start the meter.
+    throw new AppError(
+      "FIBER_RPC_ERROR",
+      "The merchant node did not report a pubkey, so the meter has no destination.",
+      502,
+    );
+  }
+
   const session: Session = {
     id: newId("ses"),
     handoffId: handoff.id,
     channelId: channel.channel_id,
-    targetPubkey: escrowInfo.pubkey ?? channel.pubkey ?? "",
+    targetPubkey,
     status: "RUNNING",
     tickAmount: toHexQuantity(tickAmount),
     maxTicks: input.maxUnits,

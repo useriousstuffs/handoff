@@ -1,5 +1,4 @@
 import { createHandoff, listHandoffs } from "@/lib/domain/handoffs";
-import type { AssetSymbol } from "@/lib/env";
 import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/utils/logger";
 import { meetupWindowUtc } from "@/lib/utils/time";
@@ -100,14 +99,6 @@ const ITEMS: DemoListing[] = [
     hour: 21,
   },
 ];
-
-function meetupWindow(day: number, hour: number): { start: string; end: string } {
-  const start = new Date();
-  start.setUTCDate(start.getUTCDate() + day);
-  start.setUTCHours(hour, 0, 0, 0);
-  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
-  return { start: start.toISOString(), end: end.toISOString() };
-}
 
 async function seed(
   asset: "CKB" | "UDT",

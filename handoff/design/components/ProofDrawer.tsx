@@ -3,6 +3,7 @@ import { ChevronDown, Check, Clock, XCircle, Shield } from 'lucide-react';
 import {
   EscrowOrder,
   StatePresentation,
+  feePercentLabel,
   formatUtcDateTime,
 } from '../domain/escrow';
 import { CopyableField } from './CopyableField';
@@ -125,7 +126,7 @@ export function ProofDrawer({
                 </dd>
               </div>
               <div>
-                <dt className="text-[#525252]">Seller fee (1%)</dt>
+                <dt className="text-[#525252]">Seller fee ({feePercentLabel()})</dt>
                 <dd className="font-mono text-[#181818] mt-0.5 tabular-nums">
                   {sellerFeeRusd} {assetLabel}
                 </dd>

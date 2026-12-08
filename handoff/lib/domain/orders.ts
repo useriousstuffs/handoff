@@ -238,10 +238,14 @@ export async function releaseOrder(orderId: string): Promise<Order> {
 
   await getEscrowClient().settleInvoice(order.paymentHash, order.preimage);
   const settled = await waitForInvoiceSettled(order.paymentHash);
+  // A paid hold means the HTLC was delivered, so the sender's payment resolved as
+  // Success. This is derived from the invoice state, not guessed: `settle_invoice`
+  // cannot succeed on an invoice that never received funds.
+  const paymentStatus: PaymentStatus = "Success";
   const released: Order = {
     ...transition(order, { type: "RELEASE" }),
     invoiceStatus: settled.status,
-    paymentStatus: "Success",
+    paymentStatus,
   };
   const saved = await saveOrder(released, {
     handoffId: released.handoffId,
@@ -324,10 +328,14 @@ async function assertPayoutInvoice(invoice: string, expectedNet: bigint): Promis
 
   const carriesUdt = hasUdtAttribute(parsed);
   if (asset.udtTypeScript ? !carriesUdt : carriesUdt) {
+    // The parsed attribute is not typed, so this checks that a UDT invoice is a UDT
+    // invoice — not that its script equals UDT_TYPE_SCRIPT. A different UDT cannot be
+    // paid by mistake: `send_payment` carries the configured type script, so FNN
+    // rejects the mismatch and `paySeller` records the failure instead of paying.
     throw new AppError(
       "VALIDATION_ERROR",
       asset.udtTypeScript
-        ? `Payout invoice must carry the ${asset.symbol} type script.`
+        ? `Payout invoice must be a ${asset.symbol} invoice; this one carries no UDT type script.`
         : "Payout invoice must be a CKB invoice, not a UDT one.",
       400,
     );
@@ -474,11 +482,15 @@ export async function cancelOrder(orderId: string): Promise<Order> {
     invoiceStatus: cancelledInvoice.status,
     ...(paymentStatus ? { paymentStatus } : {}),
   };
+  const wasHeld = order.status === "HELD";
   const saved = await saveOrder(cancelled, {
     handoffId: cancelled.handoffId,
     orderId: cancelled.id,
     type: "order.cancelled",
-    message: "Funds released back to the buyer",
+    // Cancelling before payment closes an unpaid invoice; only a held order returns funds.
+    message: wasHeld
+      ? "Funds released back to the buyer"
+      : "Hold invoice cancelled; nothing had been locked",
   });
   await setHandoffStatus(cancelled.handoffId, "OPEN");
   return saved;

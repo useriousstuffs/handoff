@@ -5,6 +5,7 @@ import {
   createOrderForHandoff,
   getAssetLabel,
   setAssetLabel,
+  setFeeBps,
   setHoldWindowHours,
 } from '../domain/escrow';
 import { EDGE_CASE_HANDOFFS, SEED_HANDOFFS } from '../data/seedHandoffs';
@@ -165,8 +166,9 @@ export function HandoffProvider({ children }: { children: React.ReactNode }) {
           setAssetLabelState(getAssetLabel());
         }
         if (typeof feeBps === 'number' || typeof holdWindowHours === 'number') {
-          // Domain strings (state copy) read this module value, so set it before the
+          // Domain strings (state copy) read these module values, so set them before the
           // state update that triggers the re-render.
+          if (typeof feeBps === 'number') setFeeBps(feeBps);
           if (typeof holdWindowHours === 'number') setHoldWindowHours(holdWindowHours);
           setDeployment((prev) => ({
             feeBps: typeof feeBps === 'number' ? feeBps : prev.feeBps,

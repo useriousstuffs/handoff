@@ -4,6 +4,8 @@ import {
   ErrorScenario,
   HandoffStatus,
   OrderStatus,
+  calculateFeeBreakdown,
+  feePercentLabel,
   getStatePresentation,
 } from '../domain/escrow';
 import { useHandoffStore } from '../state/HandoffStore';
@@ -181,6 +183,10 @@ export function StateMatrixPage({ onNavigate }: StateMatrixPageProps) {
   const { demoMode, setDemoMode, applyMatrixState, resetDemoData, assetLabel } =
     useHandoffStore();
   const [activeTab, setActiveTab] = useState<MatrixTab>('matrix');
+  // Ticket breakdown for a 5-unit item, computed with the deployment fee so the
+  // storyboard cannot advertise 1% and 0.05 while FEE_BPS charges something else.
+  const ticket = calculateFeeBreakdown('5');
+  const feeLabel = feePercentLabel();
 
   const inspectRow = (row: {
     targetHandoffId: string;
@@ -497,7 +503,7 @@ export function StateMatrixPage({ onNavigate }: StateMatrixPageProps) {
               {
                 time: '0:25 – 1:05',
                 viewport: '390px Seller Desk (/sell)',
-                action: `Create a 5 ${assetLabel} item with live ticket preview; verify 1% fee (0.05 ${assetLabel}) & 4.95 ${assetLabel} net.`,
+                action: `Create a 5 ${assetLabel} item with live ticket preview; verify ${feeLabel} fee (${ticket.feeFormatted} ${assetLabel}) & ${ticket.netFormatted} ${assetLabel} net.`,
                 proof: 'Seller link created under 60s; tap Copy link & Preview as buyer.',
               },
               {

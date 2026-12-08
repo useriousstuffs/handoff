@@ -118,10 +118,14 @@ export async function createHandoff(input: CreateHandoffRecord): Promise<Handoff
     };
 
     db.handoffs.push(handoff);
+    // A rent-only listing has no sale price, so the message must not read "undefined".
+    const priceLabel = handoff.price
+      ? `${handoff.price} ${handoff.asset}`
+      : `${handoff.rentPrice} ${handoff.asset}/unit`;
     pushEvent(db, {
       handoffId: handoff.id,
       type: "handoff.created",
-      message: `Handoff created for ${handoff.price} ${handoff.asset}`,
+      message: `Handoff created for ${priceLabel}`,
     });
     return handoff;
   });

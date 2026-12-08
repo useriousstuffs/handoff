@@ -59,7 +59,7 @@ When something is unknown:
 
 1. Check `04-FIBER.md` and the linked official page.
 2. Check the Fiber **v0.10.1** source (`crates/fiber-json-types`, `crates/fiber-lib/src/rpc`).
-3. Reproduce it with `scripts/mock-fiber.mjs` or on testnet. Record the command and result.
+3. Reproduce it with `lib/fiber/demo-rail.ts` / `scripts/mock-fiber.ts` or on testnet. Record the command and result.
 4. If still unknown, write it in `07-OPEN-QUESTIONS.md` with a default assumption and ask in the Build on CKB Telegram or the Fiber DevRel team.
 5. Record the resolution in `06-DECISIONS.md` with date, source, and consequence.
 
@@ -87,11 +87,11 @@ When something is unknown:
 - [x] **cWBTC UDT rail** — `DEMO_ASSET=UDT` + `UDT_TYPE_SCRIPT`; both nodes whitelist the token, a 20 cWBTC channel reached `ChannelReady`, and hold invoices settled **and** refunded on testnet, then again through the product API: `evidence/2026-12-07-cwbtc-udt-rail.md`
 - [ ] Real RUSD (Stable++ token) channel/payment — still blocked by the Stable++ faucet (error 26); the UDT rail now covers the same capability with cWBTC
 - [ ] Public relay routing (bottle/bracer Init did not complete locally; VPS/public address next)
-- [x] **Final E2E** — real settle + real refund through the product, mock loop, 35 tests / 45 UI steps at that date (77 tests today), 40 layout checks: `evidence/2026-12-04-final-e2e.md`
+- [x] **Final E2E** — real settle + real refund through the product, mock loop, 35 tests / 45 UI steps at that date (88 tests today), 40 layout checks: `evidence/2026-12-04-final-e2e.md`
 - [x] **Fiber API audit** — every value and claim checked against FNN v0.10.1; chain→currency, expiry units, hold semantics, status enums, channel states, keysend fields: `evidence/2026-12-05-fiber-api-audit.md`
 - [x] **One asset per deployment** — labels hydrate from `DEMO_ASSET`; `createOrder` rejects a mismatched listing before minting an invoice (ADR-016)
 - [x] **Meter mode** — invoice-free `keysend` ticks, server-side cap, one running meter per listing, idle meters abandoned after 30 min: real testnet `METER=PASS`, `evidence/2026-12-05-meter-mode.md`
-- [x] **HTTP API reference** — all 17 route handlers documented from source: `api.md`
+- [x] **HTTP API reference** — all 17 route files (20 handlers) documented from source: `api.md`
 - [x] **Review fixes** — concurrent ticks can no longer double-pay, transient errors no longer kill a meter, a 25% spend guard protects the payer node, reload re-attaches to a running meter, and the E2E can no longer pass with zero payments: `evidence/2026-12-05-review-fixes.md`
 - [x] **Truthful error states** — the UI no longer blames the Fiber node for a listing conflict or an unreachable app, and every error state has a working retry; proven by killing the escrow node and recovering: `evidence/2026-12-05-error-copy.md`
 - [x] **Seller payout** — seller invoice validated with `parse_invoice` (currency, asset, exact net), stored on the listing, paid at release; wrong amounts rejected before any money moves: real testnet `PAYOUT=PASS`, `evidence/2026-12-05-seller-payout.md`
@@ -99,6 +99,7 @@ When something is unknown:
 - [x] **Vercel-ready demo rail** — `FIBER_RPC_URL=demo` runs the mock in process (no node, no second port), `/tmp` storage default, auto-seeded showcase listings with bundled photos; verified escrow + meter + browser flow with no mock server running: `evidence/2026-12-05-vercel-demo-rail.md`
 - [x] **Wallet identity (W0)** — CCC connector (JoyID, OKX, UniSat…), buyer address validated, stored on the order and shown on the receipt; payments still come from the platform payer: `evidence/2026-12-07-wallet-identity.md`
 - [x] Documentation and demo walkthrough written (`09-DEMO-WALKTHROUGH.md`, refreshed screenshots)
+- [x] **Final review** — file-by-file audit against the docs: fee display now follows `FEE_BPS`, a legacy row can no longer be read as a UDT listing, a failed payment is no longer shown as an expired hold, the unused `design/` test was ported into the suite (89 tests), and every stale doc claim was corrected: `evidence/2026-12-08-final-review.md`
 - [x] Demo walkthrough **recorded** — [3-minute narrated video](https://drive.google.com/file/d/1B7UVmxnYJnpzMRc9l0bV6gDgKVqWfvh1/view?usp=sharing) (hosted, not committed; scenes in `demo/README.md`)
 
 ---

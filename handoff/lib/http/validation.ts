@@ -5,6 +5,7 @@ import {
   MIN_HANDOFF_IMAGES,
   isListingPhotoUrl,
 } from "@/lib/domain/uploads";
+import { MAX_UNITS, MIN_UNITS } from "@/lib/domain/sessions";
 import { AppError } from "./errors";
 
 const priceSchema = z
@@ -97,7 +98,9 @@ export const createOrderSchema = z.object({
 
 export const startSessionSchema = z.object({
   handoffId: z.string().trim().min(1),
-  maxUnits: z.number().int().min(1).max(240),
+  // The cap lives in lib/domain/sessions.ts; importing it keeps the schema and the
+  // service from drifting apart when the limit changes.
+  maxUnits: z.number().int().min(MIN_UNITS).max(MAX_UNITS),
 });
 
 export const setPayoutInvoiceSchema = z.object({

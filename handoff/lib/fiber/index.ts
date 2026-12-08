@@ -1,5 +1,5 @@
 import { getEnv } from "@/lib/env";
-import type { AssetSymbol, Currency } from "@/lib/types";
+import type { Currency } from "@/lib/types";
 import { currencyForChainHash } from "./chain";
 import { FiberRpcClient, FiberRpcError } from "./rpc";
 import type { CkbScript } from "./types";
@@ -54,8 +54,8 @@ export function getAssetConfig(): AssetConfig {
   return {
     rail: env.demoAsset,
     symbol: env.assetSymbol,
-    // Every asset on this network uses 8 decimals: 1 CKB = 100,000,000 shannons,
-    // and the cWBTC faucet reports `decimals: 8` for its token as well.
+    // Every asset this build handles has 8 decimals: CKB (shannons, 1 CKB =
+    // 100,000,000) and the cWBTC test token both use 8. Verified in docs/04-FIBER.md §2.
     decimals: 8,
     udtTypeScript: env.demoAsset === "UDT" ? env.udtTypeScript : null,
   };

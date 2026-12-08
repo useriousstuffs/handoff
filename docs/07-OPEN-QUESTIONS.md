@@ -45,8 +45,8 @@ Ask in the Build on CKB Telegram or to the Fiber DevRel team:
 
 | Item | Observation | Test | Status |
 |---|---|---|---|
-| `cancel_invoice` after `Received` | RPC doc comment says only `Open`; official tutorial cancels after `Received` | Create hold → pay → `Received` → cancel; record result | **Mock ✓ (`Cancelled`); real testnet pending** |
-| Payer status after cancel | Does the payer move to `Failed`, or stay `Inflight`? | Same test, poll `get_payment` | **Mock ✓ (`Failed`); real testnet pending** |
+| `cancel_invoice` after `Received` | RPC doc comment says only `Open`; official tutorial cancels after `Received` | Create hold → pay → `Received` → cancel; record result | **Verified (`Cancelled`) on mock and real testnet** — `evidence/2026-12-04-real-testnet.md` |
+| Payer status after cancel | Does the payer move to `Failed`, or stay `Inflight`? | Same test, poll `get_payment` | **Verified (`Failed`) on mock and real testnet** |
 | `final_expiry_delta` behavior | Doc says 16h–14 days; confirm the invoice actually holds that long | Create with 24h; wait/observe; do not wait 24h if not needed — inspect HTLC expiry | **Source verified; runtime pending** |
 | RUSD faucet amount | How much RUSD per claim? | Claim once; record | **UNKNOWN** |
 
