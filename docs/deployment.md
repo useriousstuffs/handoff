@@ -41,6 +41,8 @@ Know what it is:
 | `demo` rail is in-process, one per instance | A payment must be completed on the instance that created the invoice. A single browser session normally stays on one warm instance; a cold start between two clicks can surface `invoice not found`. Real Fiber mode does not have this limit. |
 | `/tmp` is ephemeral | Each cold start begins with an empty store and re-seeds the listings. Orders, edits and uploaded photos do not survive a restart or redeploy — unless a KV store is configured (below). |
 | Listings are consumed by releases | A release marks the listing `SOLD`. When no `OPEN` listing remains, the next catalogue read seeds four fresh ones, so the demo never runs dry. |
+| Demo listings age | A showcase listing keeps the window it seeded with. Once that window passes, the next catalogue read moves it to the next window, so a judge is never asked to meet at a past date. |
+| Abandoned locks | A lock that is never paid expires after 15 minutes. The next read of that listing closes the order and re-opens the listing, so a walk-away cannot leave it `RESERVED`. |
 | No real payments | The demo rail simulates FNN; nothing settles on CKB. The UI reports the rail through `/api/fiber/status` (`demoMode: true`). |
 | Uploaded photos | Written to `/tmp/handoff/uploads`; served only while that instance lives. Seeded listings use bundled images, so they always render. |
 

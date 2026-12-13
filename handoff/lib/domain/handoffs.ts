@@ -1,6 +1,6 @@
 import {
   createHandoff as createHandoffRecord,
-  getHandoffView,
+  getHandoffView as getHandoffViewRecord,
   listHandoffs,
   updateHandoffListing as updateHandoffListingRecord,
 } from "@/lib/db/repo";
@@ -8,6 +8,9 @@ import type { Handoff, ListingMode } from "@/lib/db/types";
 import { getEnv } from "@/lib/env";
 import { parseUnits } from "@/lib/fiber/amounts";
 import { AppError } from "@/lib/http/errors";
+import { isPast } from "@/lib/utils/time";
+import { logger } from "@/lib/utils/logger";
+import { expireOrder } from "./orders";
 
 export type CreateHandoffInput = {
   /** Stable id, used by the seeded demo listings. */
@@ -64,7 +67,36 @@ export async function createHandoff(input: CreateHandoffInput): Promise<Handoff>
   });
 }
 
-export { getHandoffView, listHandoffs };
+export { listHandoffs };
+
+/**
+ * Read one listing. An unpaid order whose payment window closed is closed here:
+ * no background job runs on a serverless host, and a listing must not stay
+ * reserved by an abandoned lock.
+ */
+export async function getHandoffView(
+  handoffId: string,
+): Promise<Awaited<ReturnType<typeof getHandoffViewRecord>>> {
+  const view = await getHandoffViewRecord(handoffId);
+  if (!view || !view.order) return view;
+
+  const { order } = view;
+  if (order.status !== "AWAITING_PAYMENT" || !isPast(order.expiresAt)) return view;
+
+  try {
+    await expireOrder(order.id, "The payment window closed before the funds were locked.");
+  } catch (error) {
+    // Still payable on the node, or the node is unreachable: show the live state
+    // instead of failing the read.
+    logger.warn("handoff.lazy_expire_failed", {
+      orderId: order.id,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return view;
+  }
+
+  return getHandoffViewRecord(handoffId);
+}
 
 export type UpdateHandoffInput = {
   mode: ListingMode;

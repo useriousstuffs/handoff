@@ -32,7 +32,7 @@ import type {
   PaymentStatus,
   SendPaymentParams,
 } from "@/lib/fiber/types";
-import { AppError, isPaymentSessionMissing } from "@/lib/http/errors";
+import { AppError, isInvoiceMissing, isPaymentSessionMissing } from "@/lib/http/errors";
 import type { AssetSymbol } from "@/lib/types";
 import { newId } from "@/lib/utils/ids";
 import { logger } from "@/lib/utils/logger";
@@ -517,17 +517,27 @@ export async function expireOrder(
   // The node is the source of truth. Never mark an order EXPIRED while its
   // invoice is still payable, or a buyer could lock funds with no live order.
   const escrow = getEscrowClient();
-  const before = await escrow.getInvoice(order.paymentHash);
+  let beforeStatus: string | null = null;
+  let invoiceGone = false;
+  try {
+    beforeStatus = (await escrow.getInvoice(order.paymentHash)).status;
+  } catch (error) {
+    if (!isInvoiceMissing(error)) throw error;
+    // The rail has no record of this invoice (a demo instance recycled since the
+    // lock). Nothing can ever settle it, so the order must close locally.
+    invoiceGone = true;
+  }
 
-  if (before.status === "Received" || before.status === "Paid") {
+  if (!invoiceGone && (beforeStatus === "Received" || beforeStatus === "Paid")) {
     // Raced with a payment: the funds are locked, so this order is HELD.
     return refreshOrder(order.id);
   }
 
-  const after =
-    before.status === "Open" || before.status === "Expired"
-      ? await escrow.cancelInvoice(order.paymentHash).catch(() => before)
-      : before;
+  const after = invoiceGone
+    ? { status: "Expired" as const }
+    : beforeStatus === "Open" || beforeStatus === "Expired"
+      ? await escrow.cancelInvoice(order.paymentHash).catch(() => ({ status: beforeStatus }))
+      : { status: beforeStatus };
 
   if (after.status !== "Expired" && after.status !== "Cancelled") {
     throw new AppError(

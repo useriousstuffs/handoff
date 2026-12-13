@@ -24,6 +24,9 @@ export function getStore(): JsonStore {
   return store;
 }
 
+/** The store rewrites the whole document, so the event trail is capped. */
+export const MAX_EVENTS = 5000;
+
 function pushEvent(
   db: Db,
   event: Omit<Event, "id" | "createdAt">,
@@ -34,6 +37,11 @@ function pushEvent(
     ...event,
   };
   db.events.push(record);
+  // A long-lived demo accumulates events forever; keep the newest and drop the
+  // oldest so every read/write does not grow without bound.
+  if (db.events.length > MAX_EVENTS) {
+    db.events.splice(0, db.events.length - MAX_EVENTS);
+  }
   return record;
 }
 
@@ -209,6 +217,24 @@ export async function setHandoffStatus(
   await getStore().mutate((db) => {
     const handoff = db.handoffs.find((candidate) => candidate.id === handoffId);
     if (handoff) handoff.status = status;
+  });
+}
+
+/**
+ * Move the advertised meetup window of a demo listing. Called only for seeded
+ * showcase listings whose window has passed, so a months-old demo never asks a
+ * judge to meet at a date in the past.
+ */
+export async function updateMeetupWindow(
+  handoffId: string,
+  meetupStart: string,
+  meetupEnd: string,
+): Promise<void> {
+  await getStore().mutate((db) => {
+    const handoff = db.handoffs.find((candidate) => candidate.id === handoffId);
+    if (!handoff) return;
+    handoff.meetupStart = meetupStart;
+    handoff.meetupEnd = meetupEnd;
   });
 }
 

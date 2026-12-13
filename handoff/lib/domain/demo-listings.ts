@@ -1,7 +1,9 @@
 import { createHandoff, listHandoffs } from "@/lib/domain/handoffs";
 import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/utils/logger";
-import { meetupWindowUtc } from "@/lib/utils/time";
+import { meetupWindowUtc, isPast } from "@/lib/utils/time";
+import { updateMeetupWindow } from "@/lib/db/repo";
+import type { Handoff } from "@/lib/db/types";
 
 /**
  * Showcase listings for a hosted demo.
@@ -39,7 +41,7 @@ const rentFor = (sale: string) =>
     .replace(/0+$/, "")
     .replace(/\.$/, "");
 
-type DemoListing = {
+export type DemoListing = {
   /** Stable across instances and restarts, so a shared link keeps working. */
   id: string;
   title: string;
@@ -100,6 +102,31 @@ const ITEMS: DemoListing[] = [
   },
 ];
 
+/** The showcase item behind a listing id, ignoring a restock suffix (`-2`, `-3`). */
+export function demoItemFor(id: string): DemoListing | null {
+  const base = id.replace(/-\d+$/, "");
+  return ITEMS.find((item) => item.id === base) ?? null;
+}
+
+/**
+ * A showcase listing can sit unopened for months. Its window is computed when it
+ * seeds, so refresh any open demo listing whose meetup window has passed instead
+ * of advertising a date in the past. Returns how many were refreshed.
+ */
+export async function refreshStaleMeetupWindows(listings: Handoff[]): Promise<number> {
+  let refreshed = 0;
+  for (const listing of listings) {
+    if (listing.status !== "OPEN") continue;
+    const item = demoItemFor(listing.id);
+    if (!item || !isPast(listing.meetupEnd)) continue;
+    const { start, end } = meetupWindowUtc(item.day, item.hour);
+    await updateMeetupWindow(listing.id, start, end);
+    refreshed += 1;
+  }
+  if (refreshed > 0) logger.info("demo.windows_refreshed", { refreshed });
+  return refreshed;
+}
+
 async function seed(
   asset: "CKB" | "UDT",
   existingIds: Set<string>,
@@ -147,6 +174,9 @@ export async function ensureDemoListings(): Promise<void> {
     // A shared demo consumes listings: each release marks one SOLD. Re-seed when
     // nothing is left to click, not only when the store is completely empty.
     const listings = await listHandoffs();
+    // An untouched listing keeps the window it was seeded with, so refresh any
+    // that has passed before deciding whether the catalogue is still usable.
+    await refreshStaleMeetupWindows(listings);
     if (listings.some((handoff) => handoff.status === "OPEN")) return;
 
     const existingIds = new Set(listings.map((handoff) => handoff.id));
