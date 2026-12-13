@@ -30,6 +30,9 @@ export function BuyerHandoffPage({
   const { getHandoff, demoMode, assetLabel } = useHandoffStore();
   const [viewRole, setViewRole] = useState<'buyer' | 'seller'>(initialViewRole);
   const [imgFailed, setImgFailed] = useState(false);
+  // Serverless hosts write uploads to ephemeral storage, so a stored reference
+  // can outlive its file. Drop the thumbnail instead of showing a broken icon.
+  const [failedThumbs, setFailedThumbs] = useState<number[]>([]);
 
   useEffect(() => {
     setViewRole(initialViewRole);
@@ -40,6 +43,7 @@ export function BuyerHandoffPage({
 
   useEffect(() => {
     setActiveImage(0);
+    setFailedThumbs([]);
   }, [handoffId]);
 
   if (!handoff) {
@@ -200,27 +204,30 @@ export function BuyerHandoffPage({
                 </div>
                 {gallery.length > 1 && (
                   <div className="flex gap-2 overflow-x-auto bg-white px-3 py-3 border-b border-[#EAEAEA]">
-                    {gallery.map((src, index) => (
-                      <button
-                        key={`${src}-${index}`}
-                        type="button"
-                        onClick={() => setActiveImage(index)}
-                        aria-label={`Show photo ${index + 1} of ${gallery.length}`}
-                        aria-pressed={index === activeImage}
-                        className={`h-16 w-24 shrink-0 overflow-hidden rounded-[8px] border transition-opacity ${
-                          index === activeImage
-                            ? 'border-[#181818] ring-2 ring-[#9E3300]'
-                            : 'border-[#E2E2E2] opacity-75 hover:opacity-100'
-                        }`}
-                      >
-                        <img
-                          src={src}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover"
-                        />
-                      </button>
-                    ))}
+                    {gallery.map((src, index) =>
+                      failedThumbs.includes(index) ? null : (
+                        <button
+                          key={`${src}-${index}`}
+                          type="button"
+                          onClick={() => setActiveImage(index)}
+                          aria-label={`Show photo ${index + 1} of ${gallery.length}`}
+                          aria-pressed={index === activeImage}
+                          className={`h-16 w-24 shrink-0 overflow-hidden rounded-[8px] border transition-opacity ${
+                            index === activeImage
+                              ? 'border-[#181818] ring-2 ring-[#9E3300]'
+                              : 'border-[#E2E2E2] opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          <img
+                            src={src}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            onError={() => setFailedThumbs((prev) => (prev.includes(index) ? prev : [...prev, index]))}
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                      )
+                    )}
                   </div>
                 )}
               </div>
